@@ -51,6 +51,11 @@ The first logon on the new Windows 11 client was made with the separate admin ac
 
 ## Architecture
 
+![Phase 1 network diagram](diagrams/phase-1-network.png)
+
+<details>
+<summary>Same topology as a Mermaid diagram (including later phases)</summary>
+
 ```mermaid
 flowchart TB
     Internet((Internet))
@@ -83,6 +88,8 @@ flowchart TB
     FW --- V110 & V120 & V130 & V140
     DC01 -. "Entra Connect (Phase 4)" .-> Azure
 ```
+
+</details>
 
 ### Defense in depth
 
@@ -129,7 +136,7 @@ Each write-up follows the same structure: **Goal · Architecture · Key design d
 
 ```
 ├── README.md             ← you are here
-├── diagrams/             ← network topology (draw.io source + PNG)
+├── diagrams/             ← network topology (SVG source + PNG)
 ├── docs/
 │   └── phase-1-build-guide.md ← step-by-step build guide
 ├── projects/             ← write-ups: goal → steps → problems → lessons learned

@@ -2,7 +2,7 @@
 
 > **Status:** 🚧 Draft / working notes. Steps 0–3 done (isolated uplink, Hyper-V networking, OPNsense). Step 4 (firewall rules) ✅ done, tested and checkpointed (`FW01 - Base`). Step 5 (DC01 — AD DS + DNS) ✅ done, verified and checkpointed (`DC01 - AD DS base`). Step 6 (DHCP on DC01 + relay on OPNsense) ✅ done and tested from VLAN 120. Step 7 (OUs, users, GPOs) 🟨 structure, accounts and four GPOs done — department drive maps pending, GPOs to be verified from WS01. Step 8 (WS01, Windows 11 client) ✅ joined, verified end to end and checkpointed. Steps 9–10 (Linux client, backup) and the department drive maps from step 7 still to do.
 >
-> **Before publishing:** pick the final screenshots, redact anything that identifies the home network (physical MAC addresses, home IP ranges, device names), and move them from `_screenshots-private/` to `projects/img/phase-1/` (same file names). Text evidence that needs redaction goes to `projects/evidence/phase-1/` as a `-REDACTED` copy.
+> **Evidence:** screenshots are published in [`img/phase-1/`](img/phase-1/) after redaction (home-network MAC addresses, home IP ranges and device names covered). Text evidence lives in [`evidence/phase-1/`](evidence/phase-1/); anything that needed redaction is a `-REDACTED` copy. The repository is scanned with gitleaks before every push.
 >
 > Step-by-step build guide: [`docs/phase-1-build-guide.md`](../docs/phase-1-build-guide.md).
 
@@ -234,6 +234,7 @@ Hyper-V host (Windows Server 2025) — NOT part of the lab
 | 29 | Second unexpected shutdown of DC01 (events 41 + 6008), found by the second `dcdiag`; the VM was back 46 s later | **Turn Off** was pressed in the Hyper-V toolbar while switching to an enhanced session — the equivalent of pulling the power cord on a domain controller. Switching session type only reconnects; it never needs a power action | No damage (the AD database replays its transaction logs; every other `dcdiag` test passed). Rule adopted: restart or shut down DC01 from inside Windows or with *Shut Down*; *Turn Off* / *Reset* only for a hung VM. Pending: clean `dcdiag` after a normal nightly shutdown |
 | 30 | `dcdiag` SystemLog also showed **DHCP event 1059** (*failed to see a directory server for authorization*) twice on **every** boot | Boot-order race: the DHCP Server service starts before AD DS and DNS are answering (DNS timeouts for `_ldap._tcp.dc._msdcs…` appear in the same second), fails the authorization check, and retries later | DHCP Server service set to **Automatic (Delayed Start)** in `services.msc`. To verify on the next boot: no 1059, and the server still authorized (green IPv4 / event 1044) |
 | 31 | The first interactive logon on WS01 was made with **`adm.ana.torres` (Domain Admin)** instead of the everyday account | The admin user name was typed at the logon screen; Domain Admins can log on anywhere because the join adds them to the local *Administrators* group | Signed out and used `ana.torres`. Why it matters: an interactive logon leaves the account's credentials in the workstation's LSASS memory, so a compromised PC would hand over the whole domain (MITRE T1003.001). Planned for Phase 3: a workstation-only admin group, a GPO denying Domain Admins logon on `Workstations`, and Windows LAPS for the local admin |
+| 32 | The first secret scan of the repository (`gitleaks git`) reported a **generic API key** in the build guide | A false positive: the match was Microsoft's **public, generic AVMA client key** for Windows Server 2025 Standard, published by Microsoft for every Datacenter Hyper-V host. It grants nothing on its own | Reviewed the finding instead of reacting to it: kept the key (the guide needs it), did not disable the scan or the rule, and added the finding's fingerprint to a **`.gitleaksignore`** file with a comment explaining why. Re-scan: `no leaks found`, and any *new* secret anywhere in the repo would still be reported. Lesson: a scanner's finding is a question, not a verdict — triage it, document the decision in the repo, and keep the control on |
 
 ## 6. Lessons learned
 
@@ -241,109 +242,110 @@ Hyper-V host (Windows Server 2025) — NOT part of the lab
 
 ## 7. Evidence (screenshot checklist)
 
-Raw screenshots are in `_screenshots-private/phase-1/` (not committed). ✅ = already captured, ⬜ = still needed.
+Every screenshot below is published, redacted where needed (home-network MAC addresses, home IP ranges and device names covered; host taskbar cropped), in [`img/phase-1/`](img/phase-1/). Unredacted originals are kept offline. ✅ = captured, ⬜ = still needed.
 
 | Evidence | File | |
 |---|---|---|
-| UniFi VLAN 50 settings (isolation, internet only, DHCP guarding) | `01b-unifi-vlan50-config-AFTER.png` | ✅ |
-| UniFi VLAN 50 DNS (1.1.1.1 / 9.9.9.9, no auto DNS) | `01c-unifi-vlan50-dns.png` | ✅ |
-| Switch VLAN list incl. VLAN 50 | `03-switch-vlan-list.png` | ✅ |
-| Switch port VLAN table — before / after | `04-switch-port-vlan-BEFORE.png`, `04b-switch-port-vlan-AFTER.png` | ✅ |
-| Host was a DC (before) | `07-host-server-manager-with-adds.png` | ✅ |
-| Host after demotion | `09-host-server-manager-after-demote.png` | ✅ |
-| SSD benchmark | `10-usb-ssd-crystaldiskmark.png` | ✅ |
-| NIC VLAN support | `13-host-nic-priority-vlan.png` | ✅ |
-| vSwitches — before / after (LAB-WAN external, LAB-INT private) | `12-hyperv-virtual-switches-BEFORE.png`, `12b-hyperv-virtual-switches-AFTER.png` | ✅ |
-| FW01 WAN NIC: LAB-WAN, VLAN 50 | `27-fw01-wan-adapter-vlan50.png` | ✅ |
-| FW01 WAN NIC: static MAC | `28-fw01-wan-static-mac.png` | ✅ |
-| `Get-VMNetworkAdapterVlan` output (Access 50 / Trunk 1,110–140) | `29-fw01-get-vmnetworkadaptervlan.png` | ✅ |
-| Problems 2–5 | `14`, `16`, `17`, `18`, `19` | ✅ |
-| OPNsense VLAN assignment | `21-opnsense-vlan-assignment.png` | ✅ |
-| WAN lease from VLAN 50 | `22-opnsense-wan-dhcp-vlan50.png` | ✅ |
-| Interfaces overview | `25-opnsense-interfaces-overview.png` | ✅ |
-| Isolation test #1 (internet OK, NAS blocked, gateway reachable) | `26-isolation-test-gateway-reachable.png` | ✅ |
-| Firewall aliases | `31-opnsense-aliases.png` | ✅ |
-| Servers rules — wrong order / block first (problem 10) | `32-opnsense-servers-rules-BEFORE-wrong-order.png`, `32b-opnsense-servers-rules-AFTER-block-first.png` | ✅ |
-| Isolation test #2 — first attempt still reachable (problem 11) | `33-isolation-test-2-FAIL-gateway-still-reachable.png` | ✅ |
-| Isolation test #2 after the fix (gateway blocked) | `33b-isolation-test-2-PASS-gateway-blocked.png` | ✅ |
-| Browser in the lab can't reach the gateway UI (`ERR_CONNECTION_TIMED_OUT`) | `34-browser-ucg-unreachable.png` | ✅ |
-| Live log: `Block lab -> home networks` hits (Servers, in, TCP → gateway:80) | `35-opnsense-live-log-block-home.png` | ✅ |
-| FW01 → gateway still reachable before the UniFi policy (problem 12) | `36-fw01-ping-gateway-BEFORE-unifi-policy.png` | ✅ |
-| UniFi *Internal → Gateway* policies (allow DHCP above block) | `37-unifi-policies-internal-to-gateway.png` | ✅ |
-| FW01 → gateway blocked, internet OK | `38-fw01-ping-AFTER-unifi-policy-gateway-blocked.png` | ✅ |
-| Gateway monitor on `1.1.1.1` online | `39-opnsense-gateway-monitor-1111-online.png` | ✅ |
-| WAN lease after renew / WAN IPv6 = none | `40-opnsense-wan-after-dhcp-renew.png`, `42-opnsense-wan-ip-ok-ipv6-none.png` | ✅ |
-| UniFi block policy hit counter | `41-unifi-policies-hits-block-gateway.png` | ✅ |
+| UniFi VLAN 50 settings (isolation, internet only, DHCP guarding) | [`01b-unifi-vlan50-config-AFTER.png`](img/phase-1/01b-unifi-vlan50-config-AFTER.png) | ✅ |
+| UniFi VLAN 50 DNS (1.1.1.1 / 9.9.9.9, no auto DNS) | [`01c-unifi-vlan50-dns.png`](img/phase-1/01c-unifi-vlan50-dns.png) | ✅ |
+| Switch VLAN list incl. VLAN 50 | [`03-switch-vlan-list.png`](img/phase-1/03-switch-vlan-list.png) | ✅ |
+| Switch port VLAN table — before / after | [`04-switch-port-vlan-BEFORE.png`](img/phase-1/04-switch-port-vlan-BEFORE.png), [`04b-switch-port-vlan-AFTER.png`](img/phase-1/04b-switch-port-vlan-AFTER.png) | ✅ |
+| Host was a DC (before) | [`07-host-server-manager-with-adds.png`](img/phase-1/07-host-server-manager-with-adds.png) | ✅ |
+| Host after demotion | [`09-host-server-manager-after-demote.png`](img/phase-1/09-host-server-manager-after-demote.png) | ✅ |
+| SSD benchmark | [`10-usb-ssd-crystaldiskmark.png`](img/phase-1/10-usb-ssd-crystaldiskmark.png) | ✅ |
+| NIC VLAN support | [`13-host-nic-priority-vlan.png`](img/phase-1/13-host-nic-priority-vlan.png) | ✅ |
+| vSwitches — before / after (LAB-WAN external, LAB-INT private) | [`12-hyperv-virtual-switches-BEFORE.png`](img/phase-1/12-hyperv-virtual-switches-BEFORE.png), [`12b-hyperv-virtual-switches-AFTER.png`](img/phase-1/12b-hyperv-virtual-switches-AFTER.png) | ✅ |
+| FW01 WAN NIC: LAB-WAN, VLAN 50 | [`27-fw01-wan-adapter-vlan50.png`](img/phase-1/27-fw01-wan-adapter-vlan50.png) | ✅ |
+| FW01 WAN NIC: static MAC | [`28-fw01-wan-static-mac.png`](img/phase-1/28-fw01-wan-static-mac.png) | ✅ |
+| `Get-VMNetworkAdapterVlan` output (Access 50 / Trunk 1,110–140) | [`29-fw01-get-vmnetworkadaptervlan.png`](img/phase-1/29-fw01-get-vmnetworkadaptervlan.png) | ✅ |
+| Problems 2–5 | [`14`](img/phase-1/14-problem-windows-extracted-iso-contents.png), [`16`](img/phase-1/16-problem-vm-fault-pager-read-error.png), [`17`](img/phase-1/17-problem-turn-off-failed.png), [`18`](img/phase-1/18-problem-stuck-shutting-down.png), [`19`](img/phase-1/19-problem-pxe-boot-no-os.png) | ✅ |
+| OPNsense VLAN assignment | [`21-opnsense-vlan-assignment.png`](img/phase-1/21-opnsense-vlan-assignment.png) | ✅ |
+| WAN lease from VLAN 50 | [`22-opnsense-wan-dhcp-vlan50.png`](img/phase-1/22-opnsense-wan-dhcp-vlan50.png) | ✅ |
+| Interfaces overview | [`25-opnsense-interfaces-overview.png`](img/phase-1/25-opnsense-interfaces-overview.png) | ✅ |
+| Isolation test #1 (internet OK, NAS blocked, gateway reachable) | [`26-isolation-test-gateway-reachable.png`](img/phase-1/26-isolation-test-gateway-reachable.png) | ✅ |
+| Firewall aliases | [`31-opnsense-aliases.png`](img/phase-1/31-opnsense-aliases.png) | ✅ |
+| Servers rules — wrong order / block first (problem 10) | [`32-opnsense-servers-rules-BEFORE-wrong-order.png`](img/phase-1/32-opnsense-servers-rules-BEFORE-wrong-order.png), [`32b-opnsense-servers-rules-AFTER-block-first.png`](img/phase-1/32b-opnsense-servers-rules-AFTER-block-first.png) | ✅ |
+| Isolation test #2 — first attempt still reachable (problem 11) | [`33-isolation-test-2-FAIL-gateway-still-reachable.png`](img/phase-1/33-isolation-test-2-FAIL-gateway-still-reachable.png) | ✅ |
+| Isolation test #2 after the fix (gateway blocked) | [`33b-isolation-test-2-PASS-gateway-blocked.png`](img/phase-1/33b-isolation-test-2-PASS-gateway-blocked.png) | ✅ |
+| Browser in the lab can't reach the gateway UI (`ERR_CONNECTION_TIMED_OUT`) | [`34-browser-ucg-unreachable.png`](img/phase-1/34-browser-ucg-unreachable.png) | ✅ |
+| Live log: `Block lab -> home networks` hits (Servers, in, TCP → gateway:80) | [`35-opnsense-live-log-block-home.png`](img/phase-1/35-opnsense-live-log-block-home.png) | ✅ |
+| FW01 → gateway still reachable before the UniFi policy (problem 12) | [`36-fw01-ping-gateway-BEFORE-unifi-policy.png`](img/phase-1/36-fw01-ping-gateway-BEFORE-unifi-policy.png) | ✅ |
+| UniFi *Internal → Gateway* policies (allow DHCP above block) | [`37-unifi-policies-internal-to-gateway.png`](img/phase-1/37-unifi-policies-internal-to-gateway.png) | ✅ |
+| FW01 → gateway blocked, internet OK | [`38-fw01-ping-AFTER-unifi-policy-gateway-blocked.png`](img/phase-1/38-fw01-ping-AFTER-unifi-policy-gateway-blocked.png) | ✅ |
+| Gateway monitor on `1.1.1.1` online | [`39-opnsense-gateway-monitor-1111-online.png`](img/phase-1/39-opnsense-gateway-monitor-1111-online.png) | ✅ |
+| WAN lease after renew / WAN IPv6 = none | [`40-opnsense-wan-after-dhcp-renew.png`](img/phase-1/40-opnsense-wan-after-dhcp-renew.png), [`42-opnsense-wan-ip-ok-ipv6-none.png`](img/phase-1/42-opnsense-wan-ip-ok-ipv6-none.png) | ✅ |
+| UniFi block policy hit counter | [`41-unifi-policies-hits-block-gateway.png`](img/phase-1/41-unifi-policies-hits-block-gateway.png) | ✅ |
 | Packet capture: gateway reflecting home mDNS into the lab (problem 16). Raw file kept private (real device names, IDs, MACs); a redacted excerpt is published | `44-pcap-wan-ipv6-mdns-reflected-from-gateway.txt` → [`evidence/phase-1/44-pcap-mdns-reflection-REDACTED.txt`](evidence/phase-1/44-pcap-mdns-reflection-REDACTED.txt) | ✅ |
-| UniFi mDNS proxy off (built-in *Allow mDNS* policy gone) | `45-unifi-mdns-proxy-off-policies.png` | ✅ |
-| DNS from FW01 works with the gateway blocked | `46-opnsense-dns-lookup-ok.png` | ✅ |
-| IPv4 capture without ICMP: only normal NTP/HTTPS to the internet | `47-pcap-wan-ipv4-no-icmp-ntp-normal.png` | ✅ |
-| Capture filtered on the gateway IP: only the gateway's own broadcasts/multicast, nothing from FW01 (problem 17) | `48-pcap-wan-host-gateway-only-gateway-multicast.png` | ✅ |
-| UniFi flow log: FW01's Unbound resolving recursively (DNS straight to root/TLD/authoritative servers) | `49-unifi-flows-fw01-unbound-recursive-dns.png` | ✅ |
-| VLAN 50 lease time: 86400 s (original) / 120 s (test) | `50-unifi-vlan50-dhcp-lease-86400-BEFORE.png`, `50b-unifi-vlan50-dhcp-lease-120-TEST.png` | ✅ |
-| UniFi flows: FW01 unicast DHCP renewals to the gateway, allowed | `51-unifi-flows-fw01-dhcp-unicast-renewals-allowed.png` | ✅ |
-| UniFi *allow DHCP* policy with hits | `52-unifi-policies-allow-dhcp-hits.png` | ✅ |
-| Floating block (4 VLANs) + Servers IPv6 rule disabled | `53-opnsense-floating-block-lab-to-home-4-vlans.png`, `53b-opnsense-servers-ipv6-rule-disabled.png` | ✅ |
-| USERS rules | `54-opnsense-users-rules.png` | ✅ |
-| Full rule set (floating + Servers, USERS, DMZ, Security) | `55-opnsense-all-rules-per-vlan.png` | ✅ |
-| USERS test: internet OK / admin UI blocked / DNS OK, lab + home blocked | `56-users-test-internet-ok.png`, `56b-users-test-firewall-webui-blocked.png`, `56c-users-test-dns-ok-lab-home-blocked.png` | ✅ |
-| Live log of the USERS test (rule labels) | `57-opnsense-live-log-users-tests.png` | ✅ |
-| FW01 checkpoint after step 4 | `58-hyperv-fw01-checkpoint-base.png` | ✅ |
-| Host is Datacenter and activated (AVMA prerequisite) | `58b-host-datacenter-activated-avma.png`, `58c-host-edition-datacenter-specs.png` | ✅ |
-| DC01 VM settings: wizard defaults / VLAN 110, 2 vCPU, autostart / time sync off, Data Exchange on | `59-hyperv-dc01-settings-BEFORE-defaults.png`, `60-hyperv-dc01-settings-vlan110-2vcpu-autostart.png`, `61-hyperv-dc01-timesync-off-dataexchange-on.png` | ✅ |
-| AVMA key truncated by *Type clipboard text* (problem 18) | `61b-problem-avma-key-truncated-type-clipboard.png` | ✅ |
-| DC01 DHCP lease on VLAN 110 / real Servers DHCP pool (problem 19) | `62a-dc01-dhcp-lease-vlan110-205.png`, `62b-opnsense-dhcp-range-servers-41-245.png` | ✅ |
-| DC01 static IP | `62-dc01-ipv4-static.png` | ✅ |
-| DC01 activated via AVMA / renamed / checkpoint before AD DS | `63-dc01-activated-avma.png`, `63b-dc01-about-renamed-build-33650.png`, `63c-hyperv-dc01-checkpoint-pre-adds.png` | ✅ |
-| AD DS wizard: NetBIOS `BAYSIDE` / prerequisites passed | `64-adds-wizard-netbios-bayside.png`, `65-adds-prereq-check-passed.png` | ✅ |
-| DC01 after promotion: domain account, Domain profile, DNS self | `66-dc01-dns-self-domain-network.png` | ✅ |
-| DNS forwarder to FW01 | `67-dns-forwarder-opnsense.png` | ✅ |
-| Reverse zone + PTR (problem 20) | `68a-dns-manager-zones-reverse-created.png`, `68b-dns-reverse-zone-ptr-dc01.png` | ✅ |
-| Time: Local CMOS Clock (problem 21) / FW01 answers NTP / synced to FW01 | `69a-problem-w32tm-local-cmos-clock.png`, `69b-w32tm-stripchart-fw01-responds.png`, `69-dc01-w32tm-status-synced-fw01.png` | ✅ |
-| DNS monitoring test (simple + recursive) | `70-dns-monitoring-test-pass.png` | ✅ |
+| UniFi mDNS proxy off (built-in *Allow mDNS* policy gone) | [`45-unifi-mdns-proxy-off-policies.png`](img/phase-1/45-unifi-mdns-proxy-off-policies.png) | ✅ |
+| DNS from FW01 works with the gateway blocked | [`46-opnsense-dns-lookup-ok.png`](img/phase-1/46-opnsense-dns-lookup-ok.png) | ✅ |
+| IPv4 capture without ICMP: only normal NTP/HTTPS to the internet | [`47-pcap-wan-ipv4-no-icmp-ntp-normal.png`](img/phase-1/47-pcap-wan-ipv4-no-icmp-ntp-normal.png) | ✅ |
+| Capture filtered on the gateway IP: only the gateway's own broadcasts/multicast, nothing from FW01 (problem 17) | [`48-pcap-wan-host-gateway-only-gateway-multicast.png`](img/phase-1/48-pcap-wan-host-gateway-only-gateway-multicast.png) | ✅ |
+| UniFi flow log: FW01's Unbound resolving recursively (DNS straight to root/TLD/authoritative servers) | [`49-unifi-flows-fw01-unbound-recursive-dns.png`](img/phase-1/49-unifi-flows-fw01-unbound-recursive-dns.png) | ✅ |
+| VLAN 50 lease time: 86400 s (original) / 120 s (test) | [`50-unifi-vlan50-dhcp-lease-86400-BEFORE.png`](img/phase-1/50-unifi-vlan50-dhcp-lease-86400-BEFORE.png), [`50b-unifi-vlan50-dhcp-lease-120-TEST.png`](img/phase-1/50b-unifi-vlan50-dhcp-lease-120-TEST.png) | ✅ |
+| UniFi flows: FW01 unicast DHCP renewals to the gateway, allowed | [`51-unifi-flows-fw01-dhcp-unicast-renewals-allowed.png`](img/phase-1/51-unifi-flows-fw01-dhcp-unicast-renewals-allowed.png) | ✅ |
+| UniFi *allow DHCP* policy with hits | [`52-unifi-policies-allow-dhcp-hits.png`](img/phase-1/52-unifi-policies-allow-dhcp-hits.png) | ✅ |
+| Floating block (4 VLANs) + Servers IPv6 rule disabled | [`53-opnsense-floating-block-lab-to-home-4-vlans.png`](img/phase-1/53-opnsense-floating-block-lab-to-home-4-vlans.png), [`53b-opnsense-servers-ipv6-rule-disabled.png`](img/phase-1/53b-opnsense-servers-ipv6-rule-disabled.png) | ✅ |
+| USERS rules | [`54-opnsense-users-rules.png`](img/phase-1/54-opnsense-users-rules.png) | ✅ |
+| Full rule set (floating + Servers, USERS, DMZ, Security) | [`55-opnsense-all-rules-per-vlan.png`](img/phase-1/55-opnsense-all-rules-per-vlan.png) | ✅ |
+| USERS test: internet OK / admin UI blocked / DNS OK, lab + home blocked | [`56-users-test-internet-ok.png`](img/phase-1/56-users-test-internet-ok.png), [`56b-users-test-firewall-webui-blocked.png`](img/phase-1/56b-users-test-firewall-webui-blocked.png), [`56c-users-test-dns-ok-lab-home-blocked.png`](img/phase-1/56c-users-test-dns-ok-lab-home-blocked.png) | ✅ |
+| Live log of the USERS test (rule labels) | [`57-opnsense-live-log-users-tests.png`](img/phase-1/57-opnsense-live-log-users-tests.png) | ✅ |
+| FW01 checkpoint after step 4 | [`58-hyperv-fw01-checkpoint-base.png`](img/phase-1/58-hyperv-fw01-checkpoint-base.png) | ✅ |
+| Host is Datacenter and activated (AVMA prerequisite) | [`58b-host-datacenter-activated-avma.png`](img/phase-1/58b-host-datacenter-activated-avma.png), [`58c-host-edition-datacenter-specs.png`](img/phase-1/58c-host-edition-datacenter-specs.png) | ✅ |
+| DC01 VM settings: wizard defaults / VLAN 110, 2 vCPU, autostart / time sync off, Data Exchange on | [`59-hyperv-dc01-settings-BEFORE-defaults.png`](img/phase-1/59-hyperv-dc01-settings-BEFORE-defaults.png), [`60-hyperv-dc01-settings-vlan110-2vcpu-autostart.png`](img/phase-1/60-hyperv-dc01-settings-vlan110-2vcpu-autostart.png), [`61-hyperv-dc01-timesync-off-dataexchange-on.png`](img/phase-1/61-hyperv-dc01-timesync-off-dataexchange-on.png) | ✅ |
+| AVMA key truncated by *Type clipboard text* (problem 18) | [`61b-problem-avma-key-truncated-type-clipboard.png`](img/phase-1/61b-problem-avma-key-truncated-type-clipboard.png) | ✅ |
+| DC01 DHCP lease on VLAN 110 / real Servers DHCP pool (problem 19) | [`62a-dc01-dhcp-lease-vlan110-205.png`](img/phase-1/62a-dc01-dhcp-lease-vlan110-205.png), [`62b-opnsense-dhcp-range-servers-41-245.png`](img/phase-1/62b-opnsense-dhcp-range-servers-41-245.png) | ✅ |
+| DC01 static IP | [`62-dc01-ipv4-static.png`](img/phase-1/62-dc01-ipv4-static.png) | ✅ |
+| DC01 activated via AVMA / renamed / checkpoint before AD DS | [`63-dc01-activated-avma.png`](img/phase-1/63-dc01-activated-avma.png), [`63b-dc01-about-renamed-build-33650.png`](img/phase-1/63b-dc01-about-renamed-build-33650.png), [`63c-hyperv-dc01-checkpoint-pre-adds.png`](img/phase-1/63c-hyperv-dc01-checkpoint-pre-adds.png) | ✅ |
+| AD DS wizard: NetBIOS `BAYSIDE` / prerequisites passed | [`64-adds-wizard-netbios-bayside.png`](img/phase-1/64-adds-wizard-netbios-bayside.png), [`65-adds-prereq-check-passed.png`](img/phase-1/65-adds-prereq-check-passed.png) | ✅ |
+| DC01 after promotion: domain account, Domain profile, DNS self | [`66-dc01-dns-self-domain-network.png`](img/phase-1/66-dc01-dns-self-domain-network.png) | ✅ |
+| DNS forwarder to FW01 | [`67-dns-forwarder-opnsense.png`](img/phase-1/67-dns-forwarder-opnsense.png) | ✅ |
+| Reverse zone + PTR (problem 20) | [`68a-dns-manager-zones-reverse-created.png`](img/phase-1/68a-dns-manager-zones-reverse-created.png), [`68b-dns-reverse-zone-ptr-dc01.png`](img/phase-1/68b-dns-reverse-zone-ptr-dc01.png) | ✅ |
+| Time: Local CMOS Clock (problem 21) / FW01 answers NTP / synced to FW01 | [`69a-problem-w32tm-local-cmos-clock.png`](img/phase-1/69a-problem-w32tm-local-cmos-clock.png), [`69b-w32tm-stripchart-fw01-responds.png`](img/phase-1/69b-w32tm-stripchart-fw01-responds.png), [`69-dc01-w32tm-status-synced-fw01.png`](img/phase-1/69-dc01-w32tm-status-synced-fw01.png) | ✅ |
+| DNS monitoring test (simple + recursive) | [`70-dns-monitoring-test-pass.png`](img/phase-1/70-dns-monitoring-test-pass.png) | ✅ |
 | `dcdiag` first run (SystemLog/DFSREvent expected) | [`71-dcdiag-first-run.txt`](evidence/phase-1/71-dcdiag-first-run.txt) | ✅ |
 | `dcdiag` second run (DFSREvent passes; SystemLog fails on the same day's Turn Off and DHCP 1059 — problems 29, 30) | [`95-dcdiag-second-run-dfsrevent-pass-systemlog-unexpected-shutdown.txt`](evidence/phase-1/95-dcdiag-second-run-dfsrevent-pass-systemlog-unexpected-shutdown.txt) | ✅ |
-| DHCP Server service on delayed start (problem 30) | `96-dc01-dhcp-service-delayed-start.png` | ✅ |
+| DHCP Server service on delayed start (problem 30) | [`96-dc01-dhcp-service-delayed-start.png`](img/phase-1/96-dc01-dhcp-service-delayed-start.png) | ✅ |
 | `dcdiag` after a clean boot (SystemLog passes) | — | ⬜ |
-| SRV records registered | `72-dns-srv-records-domain-tcp.png`, `72b-dns-srv-records-msdcs-dc-tcp.png` | ✅ |
-| Isolation from DC01 (internet OK, home gateway blocked) | `73-dc01-isolation-internet-ok-gateway-blocked.png` | ✅ |
-| DC01 checkpoints | `74-hyperv-dc01-checkpoint-adds-base.png` | ✅ |
-| DHCP role installed + post-install wizard (groups, AD authorization) | `75-dhcp-role-installed-postinstall-authorized.png` | ✅ |
-| Scope option 006 duplicated by the wizard (problem 23) / USERS scope options fixed | `76a-problem-dhcp-option006-dns-duplicated.png`, `76-dhcp-scope-users-options.png` | ✅ |
-| Dnsmasq: only the Servers DHCP range (none on USERS) | `77-opnsense-dhcp-ranges-only-servers.png` | ✅ |
-| DHCRelay: destination DC01, relay on USERS, running | `78-opnsense-dhcrelay-users-to-dc01-running.png` | ✅ |
-| Client on VLAN 120: lease from DHCP server `10.10.10.10` via the relay | `79-users-client-lease-from-dc01-via-relay.png` | ✅ |
-| Lease in the DC01 console (name reveals the old domain — problem 24, redact) / template hostname | `80-dhcp-address-leases-users-pc-user-01.png`, `80b-template-vm-hostname-pc-user-01.png` | ✅ |
-| USERS rule *Allow users → firewall DNS* disabled | `81-opnsense-users-dns-to-firewall-rule-disabled.png` | ✅ |
-| Checkpoints after step 6 | `82-hyperv-fw01-checkpoint-dhcp.png`, `82b-hyperv-dc01-checkpoint-dhcp.png` | ✅ |
-| AD Recycle Bin enabled | `83-adac-recycle-bin-enabled.png` | ✅ |
-| New Group instead of OU (problem 25) / OU tree | `84a-problem-new-group-instead-of-ou-users-exists.png`, `84-aduc-ou-structure-bayside.png` | ✅ |
-| IT users / admin account in Domain Admins / admin logon name | `85-aduc-it-users-ana-torres-and-admin.png`, `85b-aduc-adm-ana-torres-member-of-domain-admins.png`, `85c-aduc-adm-ana-torres-account-logon-name.png` | ✅ |
-| DHCP DNS-update credentials = `svc-dhcp-dns` | `86-dhcp-dns-update-credentials-svc-account.png` | ✅ |
-| Checkpoint after OUs/users | `87-hyperv-dc01-checkpoint-ous-users.png` | ✅ |
-| Default Domain Policy: password / lockout | `88-gpo-default-domain-policy-password.png`, `89-gpo-default-domain-policy-lockout.png` | ✅ |
-| Logon banner GPO linked to the domain | `90-gpmc-logon-banner-linked-domain.png` | ✅ |
-| Firewall GPO linked to Bayside/Computers | `91-gpmc-windows-firewall-linked-computers.png` | ✅ |
-| All GPOs and links | `92-gpmc-all-gpos-links-overview.png` | ✅ |
-| IE ESC blocking the GPMC report (problem 27) / firewall GPO report (value shown twice at the end) | `92a-problem-ie-esc-blocks-gpmc-settings-report.png`, `92b-gpo-firewall-settings-report-general.png`, `92c-gpo-firewall-settings-report-profiles.png` | ✅ |
-| Problem 28: Domain profile *Not Configured* after removing the "legacy" line / restored (On, legacy line back) | `94a-problem-domain-profile-not-configured-after-legacy-removal.png`, `94-gpo-firewall-domain-profile-restored-same-value-shown-twice.png` | ✅ |
-| Checkpoint after GPOs | `93-hyperv-dc01-checkpoint-gpos.png` | ✅ |
-| WS01 computer account pre-staged in *Workstations* | `97-aduc-ws01-prestaged-workstations.png` | ✅ |
-| WS01 VM settings — wizard defaults (8 vCPU, stop = Save) / fixed (TPM, 2 vCPU, VLAN 120, time sync off, shutdown) | `98a-hyperv-ws01-settings-BEFORE-8vcpu-stop-save.png`, `98-hyperv-ws01-settings-tpm-2vcpu-timesync-off-shutdown.png` | ✅ |
-| Setup offers a local account / network from the relay before the join / edition | `99-ws01-oobe-local-account.png`, `100-ws01-ethernet-dhcp-10-10-20-101-dns-dc01.png`, `101-ws01-settings-home-name-ws01-enterprise-eval.png` | ✅ |
-| Checkpoint before the join / domain join | `102-hyperv-ws01-checkpoint-pre-domain.png`, `103-ws01-domain-join-corp-bayside-restart.png` | ✅ |
-| Logon banner on WS01 | `104-ws01-logon-banner-gpo-applied.png` | ✅ |
-| First logon with the Domain Admin account (problem 31) / standard user | `105-ws01-first-domain-logon-adm-ana-torres-eval-watermark.png`, `106-ws01-first-logon-ana-torres-standard-user.png` | ✅ |
-| Enhanced (RDP) session refused for a standard user | `106a-ws01-enhanced-session-denied-ana-torres-no-rds-right.png` | ✅ |
-| Lease from DHCP server `10.10.10.10` via the relay / domain account | `107-ws01-adapter-details-dhcp-server-dc01-via-relay.png`, `108-ws01-settings-ana-torres-domain-account-ethernet.png` | ✅ |
-| `gpresult /r` (user) | `109-ws01-gpresult-user-ana-torres-ou-it.png`, `109b-ws01-gpresult-user-groups-sg-it.png` | ✅ |
-| Firewall: Domain profile active, managed by policy | `110-ws01-firewall-domain-network-on-managed-by-admin.png` | ✅ |
-| `gpresult /r /scope computer` — OU Workstations, 4 GPOs | `111-ws01-gpresult-computer-ou-workstations-4-gpos.png` | ✅ |
-| Time source = DC01 | `112-ws01-w32tm-source-dc01.png` | ✅ |
-| DHCP lease / dynamic A record / PTR owned by `svc-dhcp-dns` | `113-dhcp-address-leases-ws01-10-10-20-101.png`, `113b-dns-a-record-ws01-dynamic.png`, `114-dns-ptr-ws01-owner-svc-dhcp-dns.png` | ✅ |
-| WS01 object: OS reported on the pre-staged account | `115-aduc-ws01-operating-system-enterprise-eval-26200.png` | ✅ |
-| Isolation from VLAN 120 (internet OK, home gateway and firewall UI time out) | `116-ws01-isolation-internet-ok.png`, `116b-ws01-isolation-home-gateway-timeout.png`, `116c-ws01-isolation-fw01-webui-timeout.png` | ✅ |
-| Checkpoint after the join | `117-hyperv-ws01-checkpoint-domain-joined.png` | ✅ |
-| AD subnets per lab VLAN mapped to the site | `120-ad-sites-subnets-4-vlans-default-site.png` | ✅ |
-| VLAN 50 final settings re-checked (isolated, internet only, DHCP guarding, public DNS, 24 h leases) | `118-unifi-vlan50-isolated-dns-lease-86400-confirmed.png` | ✅ |
+| SRV records registered | [`72-dns-srv-records-domain-tcp.png`](img/phase-1/72-dns-srv-records-domain-tcp.png), [`72b-dns-srv-records-msdcs-dc-tcp.png`](img/phase-1/72b-dns-srv-records-msdcs-dc-tcp.png) | ✅ |
+| Isolation from DC01 (internet OK, home gateway blocked) | [`73-dc01-isolation-internet-ok-gateway-blocked.png`](img/phase-1/73-dc01-isolation-internet-ok-gateway-blocked.png) | ✅ |
+| DC01 checkpoints | [`74-hyperv-dc01-checkpoint-adds-base.png`](img/phase-1/74-hyperv-dc01-checkpoint-adds-base.png) | ✅ |
+| DHCP role installed + post-install wizard (groups, AD authorization) | [`75-dhcp-role-installed-postinstall-authorized.png`](img/phase-1/75-dhcp-role-installed-postinstall-authorized.png) | ✅ |
+| Scope option 006 duplicated by the wizard (problem 23) / USERS scope options fixed | [`76a-problem-dhcp-option006-dns-duplicated.png`](img/phase-1/76a-problem-dhcp-option006-dns-duplicated.png), [`76-dhcp-scope-users-options.png`](img/phase-1/76-dhcp-scope-users-options.png) | ✅ |
+| Dnsmasq: only the Servers DHCP range (none on USERS) | [`77-opnsense-dhcp-ranges-only-servers.png`](img/phase-1/77-opnsense-dhcp-ranges-only-servers.png) | ✅ |
+| DHCRelay: destination DC01, relay on USERS, running | [`78-opnsense-dhcrelay-users-to-dc01-running.png`](img/phase-1/78-opnsense-dhcrelay-users-to-dc01-running.png) | ✅ |
+| Client on VLAN 120: lease from DHCP server `10.10.10.10` via the relay | [`79-users-client-lease-from-dc01-via-relay.png`](img/phase-1/79-users-client-lease-from-dc01-via-relay.png) | ✅ |
+| Lease in the DC01 console (name reveals the old domain — problem 24) / template hostname | [`80-dhcp-address-leases-users-pc-user-01.png`](img/phase-1/80-dhcp-address-leases-users-pc-user-01.png), [`80b-template-vm-hostname-pc-user-01.png`](img/phase-1/80b-template-vm-hostname-pc-user-01.png) | ✅ |
+| USERS rule *Allow users → firewall DNS* disabled | [`81-opnsense-users-dns-to-firewall-rule-disabled.png`](img/phase-1/81-opnsense-users-dns-to-firewall-rule-disabled.png) | ✅ |
+| Checkpoints after step 6 | [`82-hyperv-fw01-checkpoint-dhcp.png`](img/phase-1/82-hyperv-fw01-checkpoint-dhcp.png), [`82b-hyperv-dc01-checkpoint-dhcp.png`](img/phase-1/82b-hyperv-dc01-checkpoint-dhcp.png) | ✅ |
+| AD Recycle Bin enabled | [`83-adac-recycle-bin-enabled.png`](img/phase-1/83-adac-recycle-bin-enabled.png) | ✅ |
+| New Group instead of OU (problem 25) / OU tree | [`84a-problem-new-group-instead-of-ou-users-exists.png`](img/phase-1/84a-problem-new-group-instead-of-ou-users-exists.png), [`84-aduc-ou-structure-bayside.png`](img/phase-1/84-aduc-ou-structure-bayside.png) | ✅ |
+| IT users / admin account in Domain Admins / admin logon name | [`85-aduc-it-users-ana-torres-and-admin.png`](img/phase-1/85-aduc-it-users-ana-torres-and-admin.png), [`85b-aduc-adm-ana-torres-member-of-domain-admins.png`](img/phase-1/85b-aduc-adm-ana-torres-member-of-domain-admins.png), [`85c-aduc-adm-ana-torres-account-logon-name.png`](img/phase-1/85c-aduc-adm-ana-torres-account-logon-name.png) | ✅ |
+| DHCP DNS-update credentials = `svc-dhcp-dns` | [`86-dhcp-dns-update-credentials-svc-account.png`](img/phase-1/86-dhcp-dns-update-credentials-svc-account.png) | ✅ |
+| Checkpoint after OUs/users | [`87-hyperv-dc01-checkpoint-ous-users.png`](img/phase-1/87-hyperv-dc01-checkpoint-ous-users.png) | ✅ |
+| Default Domain Policy: password / lockout | [`88-gpo-default-domain-policy-password.png`](img/phase-1/88-gpo-default-domain-policy-password.png), [`89-gpo-default-domain-policy-lockout.png`](img/phase-1/89-gpo-default-domain-policy-lockout.png) | ✅ |
+| Logon banner GPO linked to the domain | [`90-gpmc-logon-banner-linked-domain.png`](img/phase-1/90-gpmc-logon-banner-linked-domain.png) | ✅ |
+| Firewall GPO linked to Bayside/Computers | [`91-gpmc-windows-firewall-linked-computers.png`](img/phase-1/91-gpmc-windows-firewall-linked-computers.png) | ✅ |
+| All GPOs and links | [`92-gpmc-all-gpos-links-overview.png`](img/phase-1/92-gpmc-all-gpos-links-overview.png) | ✅ |
+| IE ESC blocking the GPMC report (problem 27) / firewall GPO report (value shown twice at the end) | [`92a-problem-ie-esc-blocks-gpmc-settings-report.png`](img/phase-1/92a-problem-ie-esc-blocks-gpmc-settings-report.png), [`92b-gpo-firewall-settings-report-general.png`](img/phase-1/92b-gpo-firewall-settings-report-general.png), [`92c-gpo-firewall-settings-report-profiles.png`](img/phase-1/92c-gpo-firewall-settings-report-profiles.png) | ✅ |
+| Problem 28: Domain profile *Not Configured* after removing the "legacy" line / restored (On, legacy line back) | [`94a-problem-domain-profile-not-configured-after-legacy-removal.png`](img/phase-1/94a-problem-domain-profile-not-configured-after-legacy-removal.png), [`94-gpo-firewall-domain-profile-restored-same-value-shown-twice.png`](img/phase-1/94-gpo-firewall-domain-profile-restored-same-value-shown-twice.png) | ✅ |
+| Checkpoint after GPOs | [`93-hyperv-dc01-checkpoint-gpos.png`](img/phase-1/93-hyperv-dc01-checkpoint-gpos.png) | ✅ |
+| WS01 computer account pre-staged in *Workstations* | [`97-aduc-ws01-prestaged-workstations.png`](img/phase-1/97-aduc-ws01-prestaged-workstations.png) | ✅ |
+| WS01 VM settings — wizard defaults (8 vCPU, stop = Save) / fixed (TPM, 2 vCPU, VLAN 120, time sync off, shutdown) | [`98a-hyperv-ws01-settings-BEFORE-8vcpu-stop-save.png`](img/phase-1/98a-hyperv-ws01-settings-BEFORE-8vcpu-stop-save.png), [`98-hyperv-ws01-settings-tpm-2vcpu-timesync-off-shutdown.png`](img/phase-1/98-hyperv-ws01-settings-tpm-2vcpu-timesync-off-shutdown.png) | ✅ |
+| Setup offers a local account / network from the relay before the join / edition | [`99-ws01-oobe-local-account.png`](img/phase-1/99-ws01-oobe-local-account.png), [`100-ws01-ethernet-dhcp-10-10-20-101-dns-dc01.png`](img/phase-1/100-ws01-ethernet-dhcp-10-10-20-101-dns-dc01.png), [`101-ws01-settings-home-name-ws01-enterprise-eval.png`](img/phase-1/101-ws01-settings-home-name-ws01-enterprise-eval.png) | ✅ |
+| Checkpoint before the join / domain join | [`102-hyperv-ws01-checkpoint-pre-domain.png`](img/phase-1/102-hyperv-ws01-checkpoint-pre-domain.png), [`103-ws01-domain-join-corp-bayside-restart.png`](img/phase-1/103-ws01-domain-join-corp-bayside-restart.png) | ✅ |
+| Logon banner on WS01 | [`104-ws01-logon-banner-gpo-applied.png`](img/phase-1/104-ws01-logon-banner-gpo-applied.png) | ✅ |
+| First logon with the Domain Admin account (problem 31) / standard user | [`105-ws01-first-domain-logon-adm-ana-torres-eval-watermark.png`](img/phase-1/105-ws01-first-domain-logon-adm-ana-torres-eval-watermark.png), [`106-ws01-first-logon-ana-torres-standard-user.png`](img/phase-1/106-ws01-first-logon-ana-torres-standard-user.png) | ✅ |
+| Enhanced (RDP) session refused for a standard user | [`106a-ws01-enhanced-session-denied-ana-torres-no-rds-right.png`](img/phase-1/106a-ws01-enhanced-session-denied-ana-torres-no-rds-right.png) | ✅ |
+| Lease from DHCP server `10.10.10.10` via the relay / domain account | [`107-ws01-adapter-details-dhcp-server-dc01-via-relay.png`](img/phase-1/107-ws01-adapter-details-dhcp-server-dc01-via-relay.png), [`108-ws01-settings-ana-torres-domain-account-ethernet.png`](img/phase-1/108-ws01-settings-ana-torres-domain-account-ethernet.png) | ✅ |
+| `gpresult /r` (user) | [`109-ws01-gpresult-user-ana-torres-ou-it.png`](img/phase-1/109-ws01-gpresult-user-ana-torres-ou-it.png), [`109b-ws01-gpresult-user-groups-sg-it.png`](img/phase-1/109b-ws01-gpresult-user-groups-sg-it.png) | ✅ |
+| Firewall: Domain profile active, managed by policy | [`110-ws01-firewall-domain-network-on-managed-by-admin.png`](img/phase-1/110-ws01-firewall-domain-network-on-managed-by-admin.png) | ✅ |
+| `gpresult /r /scope computer` — OU Workstations, 4 GPOs | [`111-ws01-gpresult-computer-ou-workstations-4-gpos.png`](img/phase-1/111-ws01-gpresult-computer-ou-workstations-4-gpos.png) | ✅ |
+| Time source = DC01 | [`112-ws01-w32tm-source-dc01.png`](img/phase-1/112-ws01-w32tm-source-dc01.png) | ✅ |
+| DHCP lease / dynamic A record / PTR owned by `svc-dhcp-dns` | [`113-dhcp-address-leases-ws01-10-10-20-101.png`](img/phase-1/113-dhcp-address-leases-ws01-10-10-20-101.png), [`113b-dns-a-record-ws01-dynamic.png`](img/phase-1/113b-dns-a-record-ws01-dynamic.png), [`114-dns-ptr-ws01-owner-svc-dhcp-dns.png`](img/phase-1/114-dns-ptr-ws01-owner-svc-dhcp-dns.png) | ✅ |
+| WS01 object: OS reported on the pre-staged account | [`115-aduc-ws01-operating-system-enterprise-eval-26200.png`](img/phase-1/115-aduc-ws01-operating-system-enterprise-eval-26200.png) | ✅ |
+| Isolation from VLAN 120 (internet OK, home gateway and firewall UI time out) | [`116-ws01-isolation-internet-ok.png`](img/phase-1/116-ws01-isolation-internet-ok.png), [`116b-ws01-isolation-home-gateway-timeout.png`](img/phase-1/116b-ws01-isolation-home-gateway-timeout.png), [`116c-ws01-isolation-fw01-webui-timeout.png`](img/phase-1/116c-ws01-isolation-fw01-webui-timeout.png) | ✅ |
+| Checkpoint after the join | [`117-hyperv-ws01-checkpoint-domain-joined.png`](img/phase-1/117-hyperv-ws01-checkpoint-domain-joined.png) | ✅ |
+| AD subnets per lab VLAN mapped to the site | [`120-ad-sites-subnets-4-vlans-default-site.png`](img/phase-1/120-ad-sites-subnets-4-vlans-default-site.png) | ✅ |
+| VLAN 50 final settings re-checked (isolated, internet only, DHCP guarding, public DNS, 24 h leases) | [`118-unifi-vlan50-isolated-dns-lease-86400-confirmed.png`](img/phase-1/118-unifi-vlan50-isolated-dns-lease-86400-confirmed.png) | ✅ |
+| Secret scan before the first push: false positive (Microsoft's public AVMA key) / re-scan after the documented `.gitleaksignore` (problem 32) | [`121-gitleaks-false-positive-avma-public-key.png`](img/phase-1/121-gitleaks-false-positive-avma-public-key.png), [`122-gitleaks-rescan-no-leaks-found.png`](img/phase-1/122-gitleaks-rescan-no-leaks-found.png) | ✅ |
 | `realm list` (LNX01) | — | ⬜ |
