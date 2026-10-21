@@ -3,6 +3,7 @@
 A fully virtualized small-business network built, automated, attacked, defended and connected to the cloud — designed to practice real-world **networking**, **cybersecurity** and **hybrid cloud** skills.
 
 **Stack:** Hyper-V · OPNsense · 802.1Q VLANs · Active Directory (DNS, DHCP, Group Policy) · Windows 11 · Ubuntu · PowerShell / Ansible · Wazuh · Suricata · Security Onion · Microsoft Entra ID / Azure Arc
+
 **Built to practice the work of:** network / systems administrator, SOC analyst, cloud & infrastructure engineer.
 
 > **Status:** 🚧 Phase 1 in progress — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, and a domain-joined Windows 11 client are done; Linux client and backups next.
