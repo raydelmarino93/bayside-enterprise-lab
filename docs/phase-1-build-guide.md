@@ -19,7 +19,7 @@
 - [x] 6. DHCP on DC01 + relay on OPNsense (USERS scope `10.10.20.100–.200`, DHCRelay USERS → DC01, checkpoints `DC01 - DHCP` and `FW01 - DHCP`)
 - [x] 7. OUs, users and GPOs (AD Recycle Bin, OUs, groups, users, separate admin account, `svc-dhcp-dns`, 4 GPOs) + **7C: file server FS01** with department drives (AGDLP, DFS namespace, FSRM, shadow copies, drive-map GPO)
 - [x] 8. WS01 — Windows 11 Enterprise (Evaluation) joined to the domain (pre-staged account in `Workstations`, 4 GPOs applied, time from DC01, checkpoint `WS01 - Domain joined`)
-- [ ] 9. LNX01 — Ubuntu joined to the domain
+- [x] 9. LNX01 — Ubuntu Server 26.04 joined to the domain (realmd/SSSD, logins limited to Domain Admins, time and DNS from DC01)
 - [ ] 10. Checkpoints, backup and documentation
 
 ## Network plan
@@ -506,22 +506,52 @@ New-ADComputer -Name WS01 -Path "OU=Workstations,OU=Computers,OU=Bayside,DC=corp
 Add-Computer -DomainName "corp.bayside.internal" -Restart
 ```
 
-## 9. LNX01 — Ubuntu Server
+## 9. LNX01 — Ubuntu Server ✅
 
-VLAN 110, static IP `10.10.10.20`, DNS `10.10.10.10`.
+> No GUI on Ubuntu Server: commands are mandatory here. Run them over **SSH from the admin VM** (copy/paste works); the Hyper-V console has no clipboard.
 
-```powershell
-# On the host
-Set-VMNetworkAdapterVlan -VMName LNX01 -Access -VlanId 110
-```
+**9.1 VM** — check the virtual switch of any reused VM **before** powering it on (problem 36). New VM: Gen 2, `E:\Hyper-V\`, 2048 MB static, `LAB-INT`, 32 GB, Ubuntu Server 26.04 ISO. Before booting: 2 vCPU, VLAN 110, *Security → template **Microsoft UEFI Certificate Authority***, time synchronization off, Always start 120 s, Shut down.
 
+**9.2 Installer** — Ubuntu Server (not minimized). *Network → eth0 → Edit IPv4 → Manual*: subnet `10.10.10.0/24`, address `10.10.10.20`, gateway `10.10.10.1`, name server `10.10.10.10`, search `corp.bayside.internal`. *Storage*: entire disk + LVM, then edit `ubuntu-lv` to the maximum size. Profile: server `lnx01`, user `lnxadmin` (passphrase). ✅ OpenSSH server. No snaps. Eject the ISO when asked.
+
+**9.3 First steps (SSH)**
 ```bash
-sudo apt update
-sudo apt install -y realmd sssd sssd-tools adcli krb5-user packagekit
-sudo realm discover corp.bayside.internal
-sudo realm join -U adm.ana.torres corp.bayside.internal
-id ana.torres@corp.bayside.internal
+ssh lnxadmin@10.10.10.20                       # from the admin VM
+sudo apt update && sudo apt full-upgrade -y
+# FQDN for this host (SSSD registers DNS with it — problem 37)
+sudo sed -i 's/^127.0.1.1.*/127.0.1.1 lnx01.corp.bayside.internal lnx01/' /etc/hosts
+hostname -f                                    # lnx01.corp.bayside.internal
+# time from DC01
+echo "server 10.10.10.10 iburst prefer" | sudo tee /etc/chrony/sources.d/bayside-dc01.sources
+sudo mv /etc/chrony/sources.d/ubuntu-ntp-pools.sources /etc/chrony/sources.d/ubuntu-ntp-pools.sources.disabled
+sudo systemctl restart chrony
+chronyc sources                                # after ~2 min: ^* DC01
 ```
+
+**9.4 Join**
+```bash
+sudo apt install -y realmd sssd sssd-tools libnss-sss libpam-sss adcli samba-common-bin oddjob oddjob-mkhomedir packagekit krb5-user
+#   default Kerberos realm: CORP.BAYSIDE.INTERNAL
+realm discover corp.bayside.internal
+sudo realm join --user=adm.ana.torres \
+  --computer-ou="OU=Servers,OU=Computers,OU=Bayside,DC=corp,DC=bayside,DC=internal" corp.bayside.internal
+realm list                                     # configured: kerberos-member
+id ana.torres@corp.bayside.internal            # sg-it + dl-fs-it-modify
+```
+
+**9.5 Access, sudo, home directories, DNS**
+```bash
+sudo realm deny --all
+sudo realm permit -g "domain admins@corp.bayside.internal"
+echo '%domain\ admins@corp.bayside.internal ALL=(ALL:ALL) ALL' | sudo tee /etc/sudoers.d/90-domain-admins
+sudo visudo -c
+sudo pam-auth-update --enable mkhomedir
+printf '%s\n' 'ad_hostname = lnx01.corp.bayside.internal' 'dyndns_update = True' 'dyndns_update_ptr = True' \
+  'dyndns_refresh_interval = 43200' 'dyndns_ttl = 3600' | sudo tee -a /etc/sssd/sssd.conf
+sudo systemctl restart sssd
+```
+
+**9.6 Verify** — `ssh -l adm.ana.torres@corp.bayside.internal 10.10.10.20` → `sudo whoami` = root; `ssh -l ana.torres@corp.bayside.internal 10.10.10.20` → disconnected (`journalctl -u ssh`: *Access denied … by PAM account configuration*). DC01: `LNX01` in `Servers`; DNS `lnx01` A + PTR → `lnx01.corp.bayside.internal.`. If DNS is missing: `sudo sh -c 'grep -E "Dynamic DNS|nsupdate" /var/log/sssd/*.log'` (the glob must run as root). Checkpoint `LNX01 - Domain joined`.
 
 ## 10. Checkpoints, backup and documentation
 

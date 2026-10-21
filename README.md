@@ -6,7 +6,7 @@ A fully virtualized small-business network built, automated, attacked, defended 
 
 **Built to practice the work of:** network / systems administrator, SOC analyst, cloud & infrastructure engineer.
 
-> **Status:** 🚧 Phase 1 in progress — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, a domain-joined Windows 11 client and a dedicated file server (department drives with AGDLP permissions, DFS, quotas and file screening) are done; Linux client and backups next.
+> **Status:** 🚧 Phase 1 in progress — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, a domain-joined Windows 11 client, a dedicated file server (department drives with AGDLP permissions, DFS, quotas and file screening) and a domain-joined Ubuntu server are done; backups next.
 > This is a **lab**, not a production network: every company, user and password in it is fictional.
 
 ---
