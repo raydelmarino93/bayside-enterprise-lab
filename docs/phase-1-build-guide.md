@@ -17,7 +17,7 @@
 - [x] 4. Base firewall rules (aliases, floating lab → home rule, per-VLAN rules, second layer on UniFi, checkpoint `FW01 - Base`)
 - [x] 5. DC01 — Active Directory + DNS (AVMA, forest `corp.bayside.internal`, DNS + reverse zone, time from FW01, checkpoint `DC01 - AD DS base`)
 - [x] 6. DHCP on DC01 + relay on OPNsense (USERS scope `10.10.20.100–.200`, DHCRelay USERS → DC01, checkpoints `DC01 - DHCP` and `FW01 - DHCP`)
-- [~] 7. OUs, users and GPOs (AD Recycle Bin, OUs, groups, users, separate admin account, `svc-dhcp-dns`, 4 GPOs; department drive maps pending)
+- [x] 7. OUs, users and GPOs (AD Recycle Bin, OUs, groups, users, separate admin account, `svc-dhcp-dns`, 4 GPOs) + **7C: file server FS01** with department drives (AGDLP, DFS namespace, FSRM, shadow copies, drive-map GPO)
 - [x] 8. WS01 — Windows 11 Enterprise (Evaluation) joined to the domain (pre-staged account in `Workstations`, 4 GPOs applied, time from DC01, checkpoint `WS01 - Domain joined`)
 - [ ] 9. LNX01 — Ubuntu joined to the domain
 - [ ] 10. Checkpoints, backup and documentation
@@ -27,7 +27,7 @@
 | VLAN | Where it exists | Purpose | Subnet |
 |---|---|---|---|
 | 50 | Physical network (UCG Max + switch) | OPNsense WAN | 192.168.50.0/24 |
-| 110 | Hyper-V private switch only | Servers | 10.10.10.0/24 |
+| 110 | Hyper-V private switch only | Servers (DC01 `.10`, LNX01 `.20`, FS01 `.30`) | 10.10.10.0/24 |
 | 120 | Hyper-V private switch only | Users | 10.10.20.0/24 |
 | 130 | Hyper-V private switch only | DMZ | 10.10.30.0/24 |
 | 140 | Hyper-V private switch only | Security | 10.10.40.0/24 |
@@ -324,7 +324,7 @@ Set-DhcpServerv4OptionValue -ScopeId 10.10.20.0 -Router 10.10.20.1 `
 
 > Good interview material: why DHCP needs a relay when the server lives on another VLAN, and what *giaddr* does.
 
-## 7. OUs, users and GPOs 🟨 (7A and 7B done 2026-10-18; drive maps pending)
+## 7. OUs, users and GPOs ✅ (7A and 7B done 2026-10-18; 7C done 2026-10-21)
 
 > All through the GUI on DC01, no mandatory commands. Computer GPOs are verified in step 8 from WS01 (`gpresult /r`).
 
@@ -371,9 +371,50 @@ The default *Users* and *Computers* are containers, not OUs: GPOs can't be linke
 - ⚠️ From now on, 5 wrong passwords lock the account for 15 minutes (`Administrator` too).
 - Checkpoint `DC01 - GPOs`.
 
-### 7C. Pending
-- **Department network drives** (needs a share and a client to test): after WS01.
-- Create WS01's computer account in `Workstations` **before** joining (otherwise it lands in the *Computers* container and gets no computer GPOs).
+### 7C. File server FS01 + department drives ✅
+
+> Planned at first as a share on DC01; built instead on a dedicated member server (the DC only does identity). All through the GUI; commands only to verify.
+
+**C.1 Prepare (DC01, as `adm.ana.torres`)**
+- ADUC → `Bayside\Computers\Servers` → *New → Computer* → `FS01` (pre-staged, so it gets the server firewall GPO from its first boot).
+- `Bayside\Groups` → three **Domain local** security groups `DL-FS-IT-Modify`, `DL-FS-Operations-Modify`, `DL-FS-Finance-Modify`; *Members* → add `SG-IT`, `SG-Operations`, `SG-Finance` respectively (AGDLP).
+- New Bitwarden entry `FS01 Administrator` (passphrase).
+
+**C.2 VM (Hyper-V Manager)** — Gen 2, `E:\Hyper-V\`, 4096 MB static, `LAB-INT`, 60 GB OS disk, ISO of Server 2025. Before the first boot: 2 vCPU (the wizard sets 8), *Network Adapter → VLAN 110*, *SCSI Controller → Hard Drive → Add → New* `FS01-Data.vhdx` 40 GB dynamic, *Integration Services*: Time synchronization **off**, Data Exchange **on**, Guest services off, *Automatic Start*: Always start, **90 s** delay (after DC01), *Automatic Stop*: Shut down.
+
+**C.3 Install and first settings** — Windows Server 2025 Standard (Desktop Experience) on **Drive 0** (60 GB), not the data disk.
+1. ⚠️ **Set the time zone first** (*Local Server → Time zone → Eastern*) and check the clock: with Hyper-V time sync off the first time comes from the host's local RTC and setup assumes Pacific → the clock starts 3 h off (write-up problem 33).
+2. Static IP `10.10.10.30/24`, gateway `10.10.10.1`, DNS **only** `10.10.10.10`.
+3. Rename to `FS01` → restart. Activate with the AVMA key (type it by hand).
+4. *Disk Management*: the install DVD takes `D:` → *Change Drive Letter* → `Z:`. Disk 1 → *Initialize (GPT)* → *New Simple Volume* → `D:`, NTFS, label `Data`.
+5. Windows Update → *Local Server → Workgroup → Change → Domain* `corp.bayside.internal` with `BAYSIDE\adm.ana.torres` → restart → sign in as `BAYSIDE\adm.ana.torres`. Check *Domain* and *Firewall: Domain On*; `w32tm /query /source` → DC01. Checkpoint `FS01 - Domain joined`.
+
+**C.4 Firewall (OPNsense)** — *Firewall → Aliases*: `FILE_SERVERS` = `10.10.10.30` → **Apply** → check `Loaded#` = 1. *Firewall → Rules → USERS → +*: Pass · in · IPv4 · TCP · USERS net → `FILE_SERVERS` port `445`, log, `Allow users -> file servers (SMB only)` → move it **above** *Block → LAB_NETS* → **Apply**.
+
+**C.5 Role services (FS01)** — *Add Roles and Features → File and Storage Services → File and iSCSI Services*: **File Server**, **DFS Namespaces**, **File Server Resource Manager**.
+
+**C.6 Folders and NTFS (FS01)** — `D:\Shares\Departments\{IT, Operations, Finance}`.
+- `Departments` → *Properties → Security → Advanced* → **Disable inheritance → Convert** → remove `FS01\Users` and any **personal** entry (the creating admin) → remove **CREATOR OWNER** → *Owner → Change → Locations: FS01* → `Administrators` + *Replace owner on subcontainers and objects* → add `Domain Users`: *Read & execute*, **This folder only**. Result: Administrators + SYSTEM full control, Domain Users this folder only.
+- Each department folder: keep the inherited entries, *Edit → Add* `DL-FS-<Dept>-Modify` → **Modify**.
+- ⚠️ After the personal entry is gone, Explorer shows *"You must have Read permissions"* to the admin (UAC filtered token). Use *Advanced → Continue* (elevates the dialog). **Never** Explorer's *"Continue — permanently get access"*: it adds a personal ACE.
+
+**C.7 Share** — *Server Manager → File and Storage Services → Shares → New Share → SMB Share – Quick* → `D:\Shares\Departments`, name `departments` → ✅ *Enable access-based enumeration*, ✅ *Encrypt data access* → *Customize permissions → Share*: remove Everyone, add **Authenticated Users: Full Control** (NTFS does the narrowing).
+
+**C.8 DFS namespace** — *DFS Management → Namespaces → New Namespace* → server `FS01`, name **`Shares`** (not `Departments`: DFS creates a share named like the namespace and `departments` already exists), **Domain-based**, Windows Server 2008 mode. Then *New Folder* `Departments` → target `\\FS01\departments`.
+
+**C.9 FSRM** — *Quota Templates → Create*: `Bayside - Department 5 GB`, 5 GB, hard. *Quotas → Create Quota* → `D:\Shares\Departments` → **Auto apply template and create quotas on existing and new subfolders** → that template (if the list shows only the auto-apply line, clear the view's *Filter*). *File Screens → Create* → `D:\Shares\Departments` → template **Block Executable Files**.
+
+**C.10 Shadow copies** — *This PC → Data (D:) → Configure Shadow Copies → Enable* → *Create Now*. Default schedule 07:00 and 12:00 on weekdays. Not a backup.
+
+**C.11 Drive-map GPO (DC01)** — GPMC → right-click **`Bayside\Users`** (not the domain) → *Create a GPO … and Link it here* → `BAY - Users - Drive Maps` → *Edit → User Configuration → Preferences → Windows Settings → Drive Maps → New → Mapped Drive*: *Update*, `\\corp.bayside.internal\Shares\Departments\IT`, reconnect, label `IT`, letter `S` → *Common → Item-level targeting → Security Group* `BAYSIDE\SG-IT` (*User in group*). Repeat for Operations and Finance. *Details → GPO Status → Computer configuration settings disabled*. Check *Scope → Links*: only `Bayside/Users`.
+
+**C.12 Tests (WS01 as `ana.torres`, after signing out and in)**
+- `S:` = IT, size 5 GB (the quota). `\\corp.bayside.internal\Shares\Departments` shows only IT.
+- Finance: Explorer gives a generic `0x80004005`, `dir` gives *File Not Found* (ABE hides it) → confirm on FS01: *Finance → Advanced → Effective Access* → `ana.torres` = nothing; IT = Modify.
+- Notepad → *Save as* `S:\test.bat` → refused (FSRM).
+- Create `test.txt` (`version1`) → *Create Now* on FS01 → change to `version2` → *Properties → Previous Versions → Restore* → back to `version1`.
+
+**C.13 Host shutdown order** — copy `scripts/phase-1/host-shutdown-stop-lab-vms.ps1` to `C:\Scripts\` on the host → `gpedit.msc` → *Computer Configuration → Windows Settings → Scripts (Startup/Shutdown) → Shutdown → PowerShell Scripts → Add*. The host then stops WS01 → FS01 → LNX01 → admin VM → DC01 → FW01 before powering off (log in `C:\ProgramData\BaysideLab\host-shutdown.log`). Until it's verified, shut the VMs down by hand in that order.
 
 In **Phase 2** everything is rebuilt with PowerShell; having both versions in the repo shows the progression.
 

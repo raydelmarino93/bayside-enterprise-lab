@@ -6,7 +6,7 @@ A fully virtualized small-business network built, automated, attacked, defended 
 
 **Built to practice the work of:** network / systems administrator, SOC analyst, cloud & infrastructure engineer.
 
-> **Status:** 🚧 Phase 1 in progress — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, and a domain-joined Windows 11 client are done; Linux client and backups next.
+> **Status:** 🚧 Phase 1 in progress — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, a domain-joined Windows 11 client and a dedicated file server (department drives with AGDLP permissions, DFS, quotas and file screening) are done; Linux client and backups next.
 > This is a **lab**, not a production network: every company, user and password in it is fictional.
 
 ---
@@ -67,6 +67,7 @@ flowchart TB
         FW
         subgraph V110["VLAN 110 · Servers · 10.10.10.0/24"]
             DC01["DC01<br/>AD DS · DNS · DHCP"]
+            FS01["FS01<br/>File server · DFS · FSRM"]
             LNX01["LNX01<br/>Ubuntu Server"]
         end
         subgraph V120["VLAN 120 · Users · 10.10.20.0/24"]
@@ -101,6 +102,7 @@ flowchart TB
 | Lab perimeter | OPNsense firewall with default-deny rules, plus a floating block from every lab VLAN toward all home networks |
 | Segmentation | Users, servers, DMZ and security tools on separate VLANs inside a private virtual switch |
 | Identity | Separate admin accounts, low-privilege service account for DNS updates, 14-character password policy with lockout, GPO baseline (firewall, USB deny, logon banner) |
+| Data | Dedicated file server; AGDLP group model, access-based enumeration, SMB encryption, executable file screening and per-department quotas; shadow copies for self-service restores |
 | Endpoints | Sysmon + Wazuh agents on every host (Phase 3) |
 | Network monitoring | Suricata on OPNsense and Security Onion (Zeek, full packet capture) on a mirrored port (Phase 3) |
 | Backups | VM exports go from the Hyper-V host to a NAS share; lab VMs have no route to the NAS |
@@ -119,7 +121,7 @@ flowchart TB
 
 ## Roadmap
 
-- [ ] **Phase 1 — Network & identity:** isolated lab VLAN, OPNsense, AD DS, DNS, DHCP relay, GPOs, domain-joined Windows and Linux hosts → [write-up](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md)
+- [ ] **Phase 1 — Network & identity:** isolated lab VLAN, OPNsense, AD DS, DNS, DHCP relay, GPOs, file server with department drives, domain-joined Windows and Linux hosts → [write-up](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md)
 - [ ] **Phase 2 — Automation:** PowerShell deployment of VMs, OUs, users and GPOs; Ansible for Linux hosts
 - [ ] **Phase 3 — Detection & response:** Wazuh + Sysmon on the endpoints, Suricata on OPNsense and Security Onion on the network; one scripted attack campaign (Kali, Atomic Red Team) recorded by every sensor at once, a host-vs-network visibility comparison, detections mapped to MITRE ATT&CK, then the same campaign re-run against the new rules
 - [ ] **Phase 4 — Hybrid cloud:** Entra Connect sync, Azure Arc–managed servers
@@ -148,7 +150,7 @@ Each write-up follows the same structure: **Goal · Architecture · Key design d
 
 ## Skills demonstrated
 
-`Hyper-V` `802.1Q VLANs` `UniFi` `OPNsense` `Firewall rules` `Packet capture` `Active Directory` `DNS` `DHCP relay` `Group Policy` `PowerShell` `Linux` `Wazuh` `Sysmon` `Suricata` `Security Onion` `Zeek` `MITRE ATT&CK` `Microsoft Entra ID` `Azure Arc`
+`Hyper-V` `802.1Q VLANs` `UniFi` `OPNsense` `Firewall rules` `Packet capture` `Active Directory` `DNS` `DHCP relay` `Group Policy` `File services (DFS, FSRM)` `PowerShell` `Linux` `Wazuh` `Sysmon` `Suricata` `Security Onion` `Zeek` `MITRE ATT&CK` `Microsoft Entra ID` `Azure Arc`
 
 ---
 
