@@ -1,0 +1,6 @@
+# Reviewed false positives (gitleaks). One fingerprint per line.
+#
+# 2026-10-20 - generic-api-key in docs/phase-1-build-guide.md:223
+# Microsoft's public, generic AVMA client key for Windows Server 2025 Standard.
+# It is published by Microsoft for every Datacenter Hyper-V host and grants nothing on its own.
+bbe13a298db13f914599dbae19dc38df0fbcb8c1:docs/phase-1-build-guide.md:generic-api-key:223
