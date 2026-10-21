@@ -1,0 +1,36 @@
+Phase 1 - problem 16: home gateway reflecting mDNS into the isolated lab VLAN
+=============================================================================
+
+Source:   OPNsense FW01 -> Interfaces -> Diagnostics -> Packet Capture
+          Interface WAN (hn0, VLAN 50 lab uplink), IPv6 only, 2026-10-17 (times in UTC)
+Raw file: kept private. This is a hand-picked, REDACTED excerpt.
+
+Redactions:
+  <GW-MAC>           physical MAC address of the home gateway
+  <GW-LINKLOCAL>     the gateway's IPv6 link-local address (derived from its MAC)
+  <SPEAKER>          model name and unique IDs of a home smart speaker (Chromecast built-in)
+  <PHONE>            host name of a home Android phone
+  <HOME-IP>          an address on a home VLAN (not the lab)
+  <ID>               any other unique identifier (service IDs, TXT record values)
+
+-----------------------------------------------------------------------------
+SRC        DST                 output
+<GW-MAC>   33:33:00:00:00:fb   IPv6 <GW-LINKLOCAL>.5353 > ff02::fb.5353: PTR (QM)? _googlecast._tcp.local.
+<GW-MAC>   33:33:00:00:00:fb   IPv6 <GW-LINKLOCAL>.5353 > ff02::fb.5353: 3/0/0 _googlecast._tcp.local. PTR <SPEAKER>._googlecast._tcp.local., <SPEAKER>._googlecast._tcp.local. TXT "id=<ID>" "md=<SPEAKER>" "fn=<SPEAKER>" ..., SRV <ID>.local.:8009
+<GW-MAC>   33:33:00:00:00:fb   IPv6 <GW-LINKLOCAL>.5353 > ff02::fb.5353: 5/0/0 <PHONE>.local. (Cache flush) A <HOME-IP>, ... PTR record for <HOME-IP> ...
+<GW-MAC>   33:33:00:00:00:fb   IPv6 <GW-LINKLOCAL>.5353 > ff02::fb.5353: ANY (QM)? nearby-presence-nsd-<ID>._nearbypresence._tcp.local. ns: ... SRV <PHONE>.local.:<port>
+-----------------------------------------------------------------------------
+
+What it shows
+  - Every packet comes FROM the home gateway (same source MAC) and goes to the mDNS
+    multicast group. Nothing in the lab asked for it: the gateway's mDNS proxy was
+    re-broadcasting discovery data from the home VLANs into VLAN 50.
+  - Inside that data: a speaker's model and IDs, a phone's host name and its IP on a
+    home VLAN, and (elsewhere in the raw capture) an SMB file share name.
+  - Network isolation blocked connections, but an attacker in the lab could still build
+    an inventory of the home network passively (MITRE ATT&CK T1018, Remote System
+    Discovery) without sending a single packet.
+
+Fix and verification
+  - UniFi: Gateway mDNS Proxy = Off (cross-VLAN casting is not used at home).
+  - Same capture repeated afterwards: no mDNS on the WAN.

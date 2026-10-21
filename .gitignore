@@ -1,0 +1,51 @@
+# --- Private working material: never commit ---
+# Raw screenshots (may show home network details) and personal notes.
+_screenshots-private/
+_private/
+
+# --- Secrets: never commit ---
+.env
+*.env
+!*.env.example
+secrets/
+*.pfx
+*.pem
+*.key
+*.kdbx
+credentials*
+*password*
+!docs/**
+# Published evidence is redacted and reviewed by hand, so the name-based rules
+# above must not silently hide it (e.g. 88-gpo-default-domain-policy-password.png)
+!projects/img/**
+!projects/evidence/**
+
+# --- Raw packet captures and event logs (contain real network data) ---
+*.pcap
+*.pcapng
+*.cap
+*.evtx
+
+# --- Virtual machine files (huge, and may contain data) ---
+*.vhd
+*.vhdx
+*.avhdx
+*.iso
+*.bz2
+*.vmcx
+*.vmrs
+*.vmgs
+*.ova
+*.qcow2
+
+# --- Raw exports: sanitize first, then commit a cleaned copy ---
+*config-*.xml
+!*-sanitized.xml
+
+# --- OS / editor clutter ---
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+*.tmp
+*.log
