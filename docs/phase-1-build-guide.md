@@ -191,7 +191,7 @@ Create these **aliases** first:
 
 Order matters: the `HOME_NETWORKS` block must come **before** the internet allow.
 
-In Phase 1, `USERS → DC_SERVERS (any port)` is acceptable; tighten it to specific ports at the end and document the change — it shows progressive hardening.
+In Phase 1, `USERS → DC_SERVERS (any port)` is acceptable; narrowing it to the AD ports (DNS, Kerberos, LDAP, SMB, RPC) is part of the **Phase 3** hardening, where every change is tested from WS01 (logon, GPOs, DNS) — it shows progressive hardening.
 
 ## 5. DC01 — Active Directory + DNS ✅
 
@@ -575,5 +575,6 @@ sudo systemctl restart sssd
 
 **10.4 Still to do**
 1. Export the VMs to the NAS backup share **from the host** (never from the VMs), plus the host's *Shielded VM Local Certificates* if WS01 is exported (its virtual TPM).
-2. OPNsense configuration exported and **sanitized** (passwords and hashes removed) before committing it — may move to Phase 2.
-3. Checkpoint of every VM: `phase1-complete`.
+2. Checkpoint of every VM: `phase1-complete`.
+
+Moved to **Phase 2:** OPNsense configuration exported and **sanitized** (passwords and hashes removed) before committing it — configuration as code.
