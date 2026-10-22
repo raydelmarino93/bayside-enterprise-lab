@@ -20,7 +20,7 @@
 - [x] 7. OUs, users and GPOs (AD Recycle Bin, OUs, groups, users, separate admin account, `svc-dhcp-dns`, 4 GPOs) + **7C: file server FS01** with department drives (AGDLP, DFS namespace, FSRM, shadow copies, drive-map GPO)
 - [x] 8. WS01 — Windows 11 Enterprise (Evaluation) joined to the domain (pre-staged account in `Workstations`, 4 GPOs applied, time from DC01, checkpoint `WS01 - Domain joined`)
 - [x] 9. LNX01 — Ubuntu Server 26.04 joined to the domain (realmd/SSSD, logins limited to Domain Admins, time and DNS from DC01)
-- [~] 10. Backup and restore (in-guest Windows Server Backup, file restore and System State restore tests done; VM exports pending)
+- [x] 10. Backup and restore (in-guest Windows Server Backup, file and System State restore tests, VM exports to the NAS)
 
 ## Network plan
 
@@ -554,7 +554,7 @@ sudo systemctl restart sssd
 
 **9.6 Verify** — `ssh -l adm.ana.torres@corp.bayside.internal 10.10.10.20` → `sudo whoami` = root; `ssh -l ana.torres@corp.bayside.internal 10.10.10.20` → disconnected (`journalctl -u ssh`: *Access denied … by PAM account configuration*). DC01: `LNX01` in `Servers`; DNS `lnx01` A + PTR → `lnx01.corp.bayside.internal.`. If DNS is missing: `sudo sh -c 'grep -E "Dynamic DNS|nsupdate" /var/log/sssd/*.log'` (the glob must run as root). Checkpoint `LNX01 - Domain joined`.
 
-## 10. Backup and restore 🟨
+## 10. Backup and restore ✅
 
 **10.1 In-guest backups (Windows Server Backup)** — done 2026-10-21
 - DC01 and FS01: *Add Roles and Features → Features → Windows Server Backup*.
@@ -573,8 +573,10 @@ sudo systemctl restart sssd
 6. `wbadmin.msc` → *Recover → This server → <date> → System state → Original location*, **"Perform an authoritative restore" unticked** → *Recover* (~7 min) → restart.
 7. Verify: the test user is gone; `\\DC01` shows NETLOGON and SYSVOL; DFS Replication event 4110 (database recovery); DHCP IPv4 green; a domain user on WS01 gets the `S:` drive; DNS Server service *Running*; `dcdiag /q` an hour later.
 
-**10.4 Still to do**
-1. Export the VMs to the NAS backup share **from the host** (never from the VMs), plus the host's *Shielded VM Local Certificates* if WS01 is exported (its virtual TPM).
-2. Checkpoint of every VM: `phase1-complete`.
+**10.4 Off-host copy — VM exports** ✅ (2026-10-22)
+1. Every lab VM in its own folder first: *Hyper-V Manager → VM → Move… → Move the virtual machine's storage → Move all of the virtual machine's data to a single location* → `E:\Hyper-V\<VM>` (works with the VM running).
+2. Delete the build checkpoints (*Delete Checkpoint Subtree*); wait for the merges.
+3. *Checkpoint* on every VM → rename `phase1-complete`.
+4. Right-click the `phase1-complete` **checkpoint** → *Export…* → `S:\Bayside-Lab\exports\<date>` (from the host, never from the VMs). FW01 + DC01 + FS01 + LNX01 = 151 GB. WS01 is not exported (evaluation copy; its virtual TPM would also need the host's *Shielded VM Local Certificates*).
 
 Moved to **Phase 2:** OPNsense configuration exported and **sanitized** (passwords and hashes removed) before committing it — configuration as code.

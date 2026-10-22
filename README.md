@@ -6,7 +6,7 @@ A fully virtualized small-business network built, automated, attacked, defended 
 
 **Built to practice the work of:** network / systems administrator, SOC analyst, cloud & infrastructure engineer.
 
-> **Status:** 🚧 Phase 1 in progress — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, a domain-joined Windows 11 client, a dedicated file server (department drives with AGDLP permissions, DFS, quotas and file screening) and a domain-joined Ubuntu server are done; backups next.
+> **Status:** ✅ Phase 1 complete (October 2026) — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, a domain-joined Windows 11 client, a dedicated file server (department drives with AGDLP permissions, DFS, quotas and file screening), a domain-joined Ubuntu server, and tested backups (file and domain controller restores). Next: Phase 4 (hybrid cloud on Azure), then automation and detection.
 > This is a **lab**, not a production network: every company, user and password in it is fictional.
 
 ---
@@ -29,6 +29,9 @@ The DHCP server registers clients' DNS records with a dedicated low-privilege ac
 
 **5. A Domain Admin signed in on a workstation — and why that matters.**
 The first logon on the new Windows 11 client was made with the separate admin account by mistake. Signed out, used the standard account, and documented the risk: an interactive logon leaves credentials in the workstation's LSASS memory, so one compromised PC could hand over the whole domain (MITRE ATT&CK **T1003.001**). Planned for Phase 3: a workstation-only admin tier, a GPO denying Domain Admins logon on workstations, and Windows LAPS. (problem 31)
+
+**6. Restoring the only domain controller — and what the restore revealed.**
+A System State backup of DC01 was restored in Directory Services Restore Mode (non-authoritative). A test user created *after* the backup disappeared, and a Windows 11 client still signed in and mapped its department drive through the restored DC. The test also exposed a setting nobody had written down: the DNS Server service on delayed start, which left the domain without name resolution for the first minutes of every boot and explained batches of ~30 Netlogon errors at boot (down to one after the fix). Lesson: a backup is only proven by a restore, and every change gets documented when it's made. (step 10 · problems 39, 40)
 
 ### Key evidence
 
@@ -121,7 +124,7 @@ flowchart TB
 
 ## Roadmap
 
-- [ ] **Phase 1 — Network & identity:** isolated lab VLAN, OPNsense, AD DS, DNS, DHCP relay, GPOs, file server with department drives, domain-joined Windows and Linux hosts → [write-up](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md)
+- [x] **Phase 1 — Network & identity:** isolated lab VLAN, OPNsense, AD DS, DNS, DHCP relay, GPOs, file server with department drives, domain-joined Windows and Linux hosts → [write-up](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md)
 - [ ] **Phase 2 — Automation:** PowerShell deployment of VMs, OUs, users and GPOs; Ansible for Linux hosts; the OPNsense configuration exported and sanitized as code
 - [ ] **Phase 3 — Detection & response:** Wazuh + Sysmon on the endpoints, Suricata on OPNsense and Security Onion on the network; one scripted attack campaign (Kali, Atomic Red Team) recorded by every sensor at once, a host-vs-network visibility comparison, detections mapped to MITRE ATT&CK, then the same campaign re-run against the new rules
 - [ ] **Phase 4 — Hybrid cloud:** Entra Connect sync, Azure Arc–managed servers
@@ -132,7 +135,7 @@ Each write-up follows the same structure: **Goal · Architecture · Key design d
 
 | Phase | Write-up (EN) | Build guide |
 |---|---|---|
-| 1 — Network & identity | [01-network-and-identity.md](projects/01-network-and-identity.md) *(draft)* | [phase-1-build-guide.md](docs/phase-1-build-guide.md) |
+| 1 — Network & identity | [01-network-and-identity.md](projects/01-network-and-identity.md) | [phase-1-build-guide.md](docs/phase-1-build-guide.md) |
 
 ## Repository layout
 
