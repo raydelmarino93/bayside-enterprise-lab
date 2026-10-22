@@ -1,0 +1,17 @@
+# Evidence 167 - first ordered lab shutdown with Stop-BaysideLab.ps1 (2026-10-21)
+# Source: C:\ProgramData\BaysideLab\lab-shutdown.log on the Hyper-V host (copied unchanged).
+# Run by hand from the desktop shortcut "Apagar laboratorio" (Run as administrator).
+# WS01 and WIN11-MASTER-TEMPLATE were already Off, so the script skipped them (no log line).
+# Every VM got a guest shutdown and reached Off before the host was asked to shut down.
+
+2026-10-21 20:33:13  --- Lab shutdown: stopping VMs in order ---
+2026-10-21 20:33:14  Stopping FS01 (state: Running) ...
+2026-10-21 20:33:19  FS01 is Off after 5 s
+2026-10-21 20:33:19  Stopping LNX01 (state: Running) ...
+2026-10-21 20:33:20  LNX01 is Off after 1 s
+2026-10-21 20:33:20  Stopping DC01 (state: Running) ...
+2026-10-21 20:33:29  DC01 is Off after 9 s
+2026-10-21 20:33:29  Stopping FW01 (state: Running) ...
+2026-10-21 20:33:38  FW01 is Off after 9 s
+2026-10-21 20:33:38  --- All VMs are Off ---
+2026-10-21 20:33:46  Host shutdown requested

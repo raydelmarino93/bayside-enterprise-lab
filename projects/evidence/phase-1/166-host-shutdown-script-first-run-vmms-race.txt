@@ -1,0 +1,27 @@
+# Host shutdown script - first run (2026-10-21, host shut down from Start > Shut down)
+# Source: C:\ProgramData\BaysideLab\host-shutdown.log on the Hyper-V host
+# Result: the computer shutdown script raced Hyper-V's own shutdown handling.
+# WS01 and the admin VM stopped in order; from 14:08:58 the Virtual Machine Management
+# service (VMMS) no longer accepted requests, and DC01/FW01 were already changing state
+# (Hyper-V's Automatic Stop Action had taken over). See write-up problem 35.
+
+2026-10-21 14:08:52  --- Host shutdown: stopping lab VMs in order ---
+2026-10-21 14:08:53  Stopping WS01 ...
+2026-10-21 14:08:57  WS01 is Off after 4 s
+2026-10-21 14:08:57  Stopping FS01 ...
+2026-10-21 14:08:58  ERROR stopping FS01: The Virtual Machine Management service is not running. Start the service and then try the operation again.
+2026-10-21 14:08:58  Stopping WIN11-MASTER-TEMPLATE ...
+2026-10-21 14:09:02  WIN11-MASTER-TEMPLATE is Off after 4 s
+2026-10-21 14:09:02  Stopping DC01 ...
+2026-10-21 14:09:03  ERROR stopping DC01: The Virtual Machine Management service is not running. Start the service and then try the operation again.
+2026-10-21 14:09:03  Stopping FW01 ...
+2026-10-21 14:09:08  ERROR stopping FW01: The Virtual Machine Management service is not running. Start the service and then try the operation again.
+2026-10-21 14:09:08  Stopping DC01 (not in the ordered list) ...
+2026-10-21 14:09:08  ERROR stopping : 'DC01' failed to change state.
+
+The operation cannot be performed while the object is in its current state.
+2026-10-21 14:09:08  Stopping FW01 (not in the ordered list) ...
+2026-10-21 14:09:09  ERROR stopping : 'FW01' failed to change state.
+
+The operation cannot be performed while the object is in its current state.
+2026-10-21 14:09:09  --- Done ---
