@@ -122,7 +122,7 @@ flowchart TB
 ## Roadmap
 
 - [ ] **Phase 1 — Network & identity:** isolated lab VLAN, OPNsense, AD DS, DNS, DHCP relay, GPOs, file server with department drives, domain-joined Windows and Linux hosts → [write-up](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md)
-- [ ] **Phase 2 — Automation:** PowerShell deployment of VMs, OUs, users and GPOs; Ansible for Linux hosts
+- [ ] **Phase 2 — Automation:** PowerShell deployment of VMs, OUs, users and GPOs; Ansible for Linux hosts; the OPNsense configuration exported and sanitized as code
 - [ ] **Phase 3 — Detection & response:** Wazuh + Sysmon on the endpoints, Suricata on OPNsense and Security Onion on the network; one scripted attack campaign (Kali, Atomic Red Team) recorded by every sensor at once, a host-vs-network visibility comparison, detections mapped to MITRE ATT&CK, then the same campaign re-run against the new rules
 - [ ] **Phase 4 — Hybrid cloud:** Entra Connect sync, Azure Arc–managed servers
 
