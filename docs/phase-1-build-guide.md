@@ -158,6 +158,7 @@ Installation:
 
 6. Change the `root` password (option 3) and store it in the password manager, **never in the repo**.
 7. The web UI is at `https://10.10.10.1`, reachable from a VM on VLAN 110. Type the address in the address bar (opening it from Edge's new-tab page triggers the HTTP_REFERER check; don't disable that protection).
+8. *Settings → Management*: **Automatic Start Action** *Always start*, **0 s** delay (FW01 boots first — DC01 needs it for DNS forwarding and time); **Automatic Stop Action** *Shut down the guest operating system*.
 
 ## 4. Base firewall rules ✅
 
@@ -414,7 +415,7 @@ The default *Users* and *Computers* are containers, not OUs: GPOs can't be linke
 - Notepad → *Save as* `S:\test.bat` → refused (FSRM).
 - Create `test.txt` (`version1`) → *Create Now* on FS01 → change to `version2` → *Properties → Previous Versions → Restore* → back to `version1`.
 
-**C.13 Host shutdown order** — copy `scripts/phase-1/host-shutdown-stop-lab-vms.ps1` to `C:\Scripts\` on the host → `gpedit.msc` → *Computer Configuration → Windows Settings → Scripts (Startup/Shutdown) → Shutdown → PowerShell Scripts → Add*. The host then stops WS01 → FS01 → LNX01 → admin VM → DC01 → FW01 before powering off (log in `C:\ProgramData\BaysideLab\host-shutdown.log`). Until it's verified, shut the VMs down by hand in that order.
+**C.13 Host shutdown order** — don't use a computer shutdown script: it races Hyper-V's own shutdown handling and loses (problem 35). Copy `scripts/phase-1/Stop-BaysideLab.ps1` to `C:\Scripts\` on the host and create a desktop shortcut **Apagar laboratorio** that runs it with PowerShell, *Properties → Shortcut → Advanced → Run as administrator*. Use it **instead of** *Start → Shut down*: it stops WS01 → FS01 → LNX01 → admin VM → DC01 → FW01 (guest shutdown, up to 5 min each, never forced), logs to `C:\ProgramData\BaysideLab\lab-shutdown.log`, and asks Y/N before shutting the host down. Because the VMs are already *Off* when Hyper-V stops, every VM that must come back needs *Always start* (problem 38): FW01 0 s → DC01 60 s → FS01 90 s → LNX01 120 s.
 
 In **Phase 2** everything is rebuilt with PowerShell; having both versions in the repo shows the progression.
 
