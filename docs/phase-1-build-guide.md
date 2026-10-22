@@ -20,7 +20,7 @@
 - [x] 7. OUs, users and GPOs (AD Recycle Bin, OUs, groups, users, separate admin account, `svc-dhcp-dns`, 4 GPOs) + **7C: file server FS01** with department drives (AGDLP, DFS namespace, FSRM, shadow copies, drive-map GPO)
 - [x] 8. WS01 — Windows 11 Enterprise (Evaluation) joined to the domain (pre-staged account in `Workstations`, 4 GPOs applied, time from DC01, checkpoint `WS01 - Domain joined`)
 - [x] 9. LNX01 — Ubuntu Server 26.04 joined to the domain (realmd/SSSD, logins limited to Domain Admins, time and DNS from DC01)
-- [~] 10. Backup and restore (in-guest Windows Server Backup + file restore test done; VM exports, OPNsense config and System State restore pending)
+- [~] 10. Backup and restore (in-guest Windows Server Backup, file restore and System State restore tests done; VM exports pending)
 
 ## Network plan
 
@@ -262,7 +262,7 @@ In Phase 1, `USERS → DC_SERVERS (any port)` is acceptable; tighten it to speci
 - *Server Manager*: AD DS and DNS tiles green.
 - *DNS Manager → DC01 → Properties → Monitoring*: simple and recursive test → **Pass**.
 - `dcdiag` (mandatory command): right after promotion **SystemLog** and **DFSREvent** fail because of the promotion events; repeat after 24 h.
-  - Second run (2026-10-20): DFSREvent passes. SystemLog checks **errors** from the last 24 h and the lab boots every day, so the target is a clean shutdown and a clean boot: shut the host down with *Shut down* (Hyper-V shuts the VMs down per their *Automatic Stop Action*), **never *Turn Off*/*Reset* DC01** (switching to an enhanced session only needs *View → Enhanced session*), and set the **DHCP Server service to *Automatic (Delayed Start)*** (`services.msc`) to avoid authorization error 1059 on every boot (DHCP started before AD and DNS).
+  - Second run (2026-10-20): DFSREvent passes. SystemLog checks **errors** from the last 24 h and the lab boots every day, so the target is a clean shutdown and a clean boot: shut the host down with *Shut down* (Hyper-V shuts the VMs down per their *Automatic Stop Action*), **never *Turn Off*/*Reset* DC01** (switching to an enhanced session only needs *View → Enhanced session*), and set the **DHCP Server service to *Automatic (Delayed Start)*** (`services.msc`) to avoid authorization error 1059 on every boot (DHCP started before AD and DNS). **Only DHCP** — the DNS Server service must stay on *Automatic* (problem 40).
 - SRV records in `corp.bayside.internal → _tcp` (`_gc`, `_kerberos`, `_kpasswd`, `_ldap`) and in `_msdcs → dc → _tcp`.
 - Isolation from DC01: a website loads; `http://192.168.0.1` → `ERR_CONNECTION_TIMED_OUT`.
 - Checkpoint `DC01 - AD DS base`.
@@ -559,13 +559,21 @@ sudo systemctl restart sssd
 **10.1 In-guest backups (Windows Server Backup)** — done 2026-10-21
 - DC01 and FS01: *Add Roles and Features → Features → Windows Server Backup*.
 - Host: *Settings → SCSI Controller → Hard Drive → Add → New*, dynamic VHDX (DC01 40 GB, FS01 60 GB). In the guest: *Disk Management → Initialize (GPT)*, **no volume**.
-- *Windows Server Backup → Backup Schedule → Custom*: DC01 **System state**, daily 12:00 · FS01 **Data (D:)**, 12:00 and 17:00 → *Advanced Settings → VSS Settings → **VSS full backup*** → *Back up to a hard disk that is dedicated for backups* → *Backup Once* for the first copy.
+- *Windows Server Backup → Backup Schedule → Custom*: DC01 **System state**, daily 9:00 · FS01 **Data (D:)**, 9:30 and 17:00 (moved from 12:00 on 2026-10-22: a missed start runs at boot) → *Advanced Settings → VSS Settings → **VSS full backup*** → *Back up to a hard disk that is dedicated for backups* → *Backup Once* for the first copy.
 - Check *Task Scheduler → Microsoft → Windows → Backup → Settings*: *Run task as soon as possible after a scheduled start is missed* (on by default).
 
 **10.2 Restore test — files** ✅ — delete a test folder with *Shift+Del* → *Recover → This server → latest backup → Files and folders* → original location, overwrite, ✅ restore ACLs. Verify with `icacls "<path>"` in an elevated terminal (not Explorer: never accept its *"permanently get access"* prompt).
 
-**10.3 Still to do**
-1. System State restore test on DC01 (non-authoritative, DSRM) — or at least a catalog check with `wbadmin get versions`.
-2. Export the VMs to the NAS backup share **from the host** (never from the VMs), plus the host's *Shielded VM Local Certificates* (WS01's virtual TPM).
-3. OPNsense configuration exported and **sanitized** (passwords and hashes removed) before committing it.
-4. Checkpoint of every VM: `phase1-complete`.
+**10.3 Restore test — System State of the DC (non-authoritative)** ✅ (2026-10-22)
+1. *Backup Once → Scheduled backup options* (fresh copy, so the DC only goes back minutes).
+2. ADUC: create a disabled test user (`restore.marker`) — it must be gone after the restore.
+3. Hyper-V: checkpoint `DC01 - Before System State restore` (delete it once `dcdiag` is clean).
+4. *msconfig → Boot → Safe boot → Active Directory repair → Restart*. Sign in as `.\Administrator` with the **DSRM** password (basic session; typed by hand).
+5. **Before recovering:** *msconfig → Boot → untick Safe boot → OK → Exit without restart* — the recovery wizard restarts the server by itself, and with *Safe boot* still set it comes back in DSRM.
+6. `wbadmin.msc` → *Recover → This server → <date> → System state → Original location*, **"Perform an authoritative restore" unticked** → *Recover* (~7 min) → restart.
+7. Verify: the test user is gone; `\\DC01` shows NETLOGON and SYSVOL; DFS Replication event 4110 (database recovery); DHCP IPv4 green; a domain user on WS01 gets the `S:` drive; DNS Server service *Running*; `dcdiag /q` an hour later.
+
+**10.4 Still to do**
+1. Export the VMs to the NAS backup share **from the host** (never from the VMs), plus the host's *Shielded VM Local Certificates* if WS01 is exported (its virtual TPM).
+2. OPNsense configuration exported and **sanitized** (passwords and hashes removed) before committing it — may move to Phase 2.
+3. Checkpoint of every VM: `phase1-complete`.
