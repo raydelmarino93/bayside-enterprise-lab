@@ -1,0 +1,6 @@
+# Cloudflare DNS record created to verify bayside.raydelmarino.com in Microsoft Entra ID
+# Copied from the Cloudflare dashboard on 2026-10-22 (screen capture was blocked).
+# The MS= value is a public DNS record that only proves domain ownership; it is not a secret.
+
+Name                      Type  Content            Proxy status  TTL
+bayside.raydelmarino.com  TXT   "MS=ms71670864"    DNS only      Auto
