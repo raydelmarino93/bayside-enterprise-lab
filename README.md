@@ -6,7 +6,7 @@ A fully virtualized small-business network built, automated, attacked, defended 
 
 **Built to practice the work of:** network / systems administrator, SOC analyst, cloud & infrastructure engineer.
 
-> **Status:** ✅ Phase 1 complete (October 2026) — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, a domain-joined Windows 11 client, a dedicated file server (department drives with AGDLP permissions, DFS, quotas and file screening), a domain-joined Ubuntu server, and tested backups (file and domain controller restores). 🟨 Phase 4 (hybrid cloud on Azure) in progress — an own Entra tenant with MFA for every account, an emergency access account and a budget on the Azure credit; the domain's users synchronized to Entra ID with Entra Cloud Sync (custom domain, admin accounts kept out of scope, password hash sync). Then automation and detection.
+> **Status:** ✅ Phase 1 complete (October 2026) — isolated lab VLAN, OPNsense firewall, Active Directory with DNS, DHCP relay and Group Policy, a domain-joined Windows 11 client, a dedicated file server (department drives with AGDLP permissions, DFS, quotas and file screening), a domain-joined Ubuntu server, and tested backups (file and domain controller restores). 🟨 Phase 4 (hybrid cloud on Azure) in progress — an own Entra tenant with MFA for every account, an emergency access account and a budget on the Azure credit; the domain's users synchronized to Entra ID with Entra Cloud Sync (custom domain, admin accounts kept out of scope, password hash sync), and the file server and the Linux server managed from Azure with Azure Arc (onboarded with a least-privilege service principal). Then automation and detection.
 > This is a **lab**, not a production network: every company, user and password in it is fictional.
 
 ---
@@ -91,6 +91,7 @@ flowchart TB
     Internet --- UCG --- SW --- FW
     FW --- V110 & V120 & V130 & V140
     DC01 -. "Entra Cloud Sync (Phase 4)" .-> Azure
+    FS01 & LNX01 -. "Azure Arc (Phase 4)" .-> Azure
 ```
 
 </details>
@@ -127,7 +128,7 @@ flowchart TB
 - [x] **Phase 1 — Network & identity:** isolated lab VLAN, OPNsense, AD DS, DNS, DHCP relay, GPOs, file server with department drives, domain-joined Windows and Linux hosts → [write-up](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md)
 - [ ] **Phase 2 — Automation:** PowerShell deployment of VMs, OUs, users and GPOs; Ansible for Linux hosts; the OPNsense configuration exported and sanitized as code
 - [ ] **Phase 3 — Detection & response:** Wazuh + Sysmon on the endpoints, Suricata on OPNsense and Security Onion on the network; one scripted attack campaign (Kali, Atomic Red Team) recorded by every sensor at once, a host-vs-network visibility comparison, detections mapped to MITRE ATT&CK, then the same campaign re-run against the new rules
-- [ ] **Phase 4 — Hybrid cloud:** Entra Cloud Sync (done), Azure Arc–managed servers, Microsoft Sentinel — *in progress* → [write-up](projects/04-hybrid-cloud.md)
+- [ ] **Phase 4 — Hybrid cloud:** Entra Cloud Sync (done), Azure Arc–managed servers (done for FS01 and LNX01), Microsoft Sentinel — *in progress* → [write-up](projects/04-hybrid-cloud.md)
 
 ## Write-ups
 
