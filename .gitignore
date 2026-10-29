@@ -41,6 +41,9 @@ credentials*
 # --- Raw exports: sanitize first, then commit a cleaned copy ---
 *config-*.xml
 !*-sanitized.xml
+# Sysmon configuration published on purpose (reviewed, no secrets); its name
+# "sysmonconfig-..." would otherwise match the raw-export rule above.
+!scripts/phase-3/sysmon/*.xml
 
 # --- OS / editor clutter ---
 Thumbs.db
