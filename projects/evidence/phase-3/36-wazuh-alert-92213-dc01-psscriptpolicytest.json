@@ -1,0 +1,36 @@
+{
+  "_index": "wazuh-alerts-4.x-2026.10.29",
+  "_source": {
+    "agent": { "ip": "10.10.10.10", "name": "DC01", "id": "002" },
+    "manager": { "name": "siem01" },
+    "data": {
+      "win": {
+        "eventdata": {
+          "image": "C:\\\\Windows\\\\System32\\\\WindowsPowerShell\\\\v1.0\\\\powershell.exe",
+          "processId": "5588",
+          "utcTime": "2026-10-29 13:48:19.916",
+          "targetFilename": "C:\\\\Users\\\\adm.ana.torres\\\\AppData\\\\Local\\\\Temp\\\\__PSScriptPolicyTest_2uykn0u4.spc.ps1",
+          "ruleName": "technique_id=T1059.001,technique_name=PowerShell",
+          "creationUtcTime": "2026-10-29 13:48:19.916",
+          "user": "BAYSIDE\\\\adm.ana.torres"
+        },
+        "system": {
+          "eventID": "11",
+          "channel": "Microsoft-Windows-Sysmon/Operational",
+          "computer": "DC01.corp.bayside.internal",
+          "providerName": "Microsoft-Windows-Sysmon"
+        }
+      }
+    },
+    "rule": {
+      "firedtimes": 2,
+      "level": 15,
+      "description": "Executable file dropped in folder commonly used by malware",
+      "groups": [ "sysmon", "sysmon_eid11_detections", "windows" ],
+      "mitre": { "technique": [ "Ingress Tool Transfer" ], "id": [ "T1105" ], "tactic": [ "Command and Control" ] },
+      "id": "92213"
+    },
+    "timestamp": "2026-10-29T13:48:20.249+0000"
+  },
+  "_note": "Excerpt of the alert JSON copied from Wazuh Threat Hunting (document/process GUIDs and record IDs removed for brevity). 13:48:19 UTC = 09:48:19 EDT, 7 s before Sysmon event 16 recorded the tuned configuration being applied by the same user on DC01."
+}
