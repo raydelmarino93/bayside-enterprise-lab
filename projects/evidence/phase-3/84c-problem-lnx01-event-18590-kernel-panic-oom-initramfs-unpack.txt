@@ -1,0 +1,76 @@
+'LNX01' has encountered a fatal error.  The guest operating system reported that it failed with the following error codes: ErrorCode0: 0x0, ErrorCode1: 0x0, ErrorCode2: 0x0, ErrorCode3: 0x0, ErrorCode4: 0x0,  PreOSId: 0, VTL 0x0.  If the problem persists, contact Product Support for the guest operating system.  (Virtual machine ID 76B9F25B-023C-44E8-971A-AF9288D4D013)
+
+Guest message:
+[    0.175586] lowmem_reserve[]: 0 0 0 0 0
+[    0.175712] Node 0 DMA: 0*4kB 2*8kB (ME) 1*16kB (M) 0*32kB 2*64kB (ME) 2*128kB (ME) 2*256kB (ME) 2*512kB (ME) 2*1024kB (ME) 1*2048kB (M) 0*4096kB = 6048kB
+[    0.175988] Node 0 DMA32: 0*4kB 0*8kB 1*16kB (E) 0*32kB 1*64kB (E) 0*128kB 2*256kB (E) 0*512kB 0*1024kB 1*2048kB (C) 345*4096kB (C) = 1415760kB
+[    0.176282] Node 0 hugepages_total=0 hugepages_free=0 hugepages_surp=0 hugepages_size=1048576kB
+[    0.176428] Node 0 hugepages_total=0 hugepages_free=0 hugepages_surp=0 hugepages_size=2048kB
+[    0.176581] 21684 total pagecache pages
+[    0.176725] 0 pages in swap cache
+[    0.176868] Free swap  = 0kB
+[    0.177009] Total swap = 0kB
+[    0.177150] 524014 pages RAM
+[    0.177314] 0 pages HighMem/MovableOnly
+[    0.177456] 138091 pages reserved
+[    0.177607] 0 pages cma reserved
+[    0.177748] 0 pages hwpoisoned
+[    0.177888] Memory cgroup min protection 0kB -- low protection 0kB
+[    0.177890] Tasks state (memory values in pages):
+[    0.178177] [  pid  ]   uid  tgid total_vm      rss rss_anon rss_file rss_shmem pgtables_bytes swapents oom_score_adj name
+[    0.178330] Out of memory and no killable processes...
+[    0.178479] Kernel panic - not syncing: System is deadlocked on memory
+[    0.178486] CPU: 0 UID: 0 PID: 12 Comm: kworker/u8:0 Not tainted 7.0.0-38-generic #38-Ubuntu PREEMPT(lazy) 
+[    0.178494] Hardware name: Microsoft Corporation Virtual Machine/Virtual Machine, BIOS Hyper-V UEFI Release v4.1 09/25/2025
+[    0.178503] Workqueue: async async_run_entry_fn
+[    0.178511] Call Trace:
+[    0.178515]  <TASK>
+[    0.178519]  show_stack+0x49/0x60
+[    0.178525]  dump_stack_lvl+0x5f/0x90
+[    0.178531]  dump_stack+0x10/0x18
+[    0.178536]  vpanic+0x262/0x4b0
+[    0.178542]  panic+0x67/0x70
+[    0.178548]  out_of_memory.cold+0x2d/0x8d
+[    0.178554]  __alloc_pages_may_oom+0x10a/0x1d0
+[    0.178561]  __alloc_pages_slowpath.constprop.0+0x3e0/0x9b0
+[    0.178567]  __alloc_frozen_pages_noprof+0x327/0x360
+[    0.178573]  alloc_pages_mpol+0x88/0x1b0
+[    0.178578]  ? srso_return_thunk+0x5/0x5f
+[    0.178583]  folio_alloc_noprof+0x62/0x100
+[    0.178588]  filemap_alloc_folio_noprof+0x61/0x80
+[    0.178592]  __filemap_get_folio_mpol+0x201/0x340
+[    0.178598]  simple_write_begin+0x35/0x100
+[    0.178603]  generic_perform_write+0x13b/0x2c0
+[    0.178607]  ? current_time+0x3a/0x130
+[    0.178613]  __generic_file_write_iter+0xb3/0xe0
+[    0.178617]  ? srso_return_thunk+0x5/0x5f
+[    0.178622]  generic_file_write_iter+0x73/0x130
+[    0.178627]  __kernel_write_iter+0x133/0x290
+[    0.178632]  kernel_write+0xf3/0x1d0
+[    0.178638]  xwrite.constprop.0+0x3f/0xd0
+[    0.178643]  do_copy+0xf9/0x150
+[    0.178647]  ? do_name+0x132/0x240
+[    0.178651]  write_buffer+0x46/0x70
+[    0.178655]  flush_buffer+0x33/0xa0
+[    0.178659]  ? __pfx_error+0x10/0x10
+[    0.178663]  __unzstd.constprop.0+0x394/0x480
+[    0.178668]  ? __pfx_flush_buffer+0x10/0x10
+[    0.178674]  ? __pfx_unzstd+0x10/0x10
+[    0.178678]  unzstd+0xc/0x20
+[    0.178682]  ? __pfx_error+0x10/0x10
+[    0.178686]  unpack_to_rootfs+0x12b/0x2c0
+[    0.178690]  ? __pfx_error+0x10/0x10
+[    0.178695]  do_populate_rootfs+0x6e/0x190
+[    0.178699]  async_run_entry_fn+0x37/0x170
+[    0.178704]  ? __schedule+0x2c3/0x650
+[    0.178708]  process_one_work+0x1ac/0x3d0
+[    0.178714]  worker_thread+0x1b8/0x360
+[    0.178719]  ? __pfx_worker_thread+0x10/0x10
+[    0.178723]  kthread+0xf7/0x130
+[    0.178727]  ? __pfx_kthread+0x10/0x10
+[    0.178732]  ret_from_fork+0x195/0x2a0
+[    0.178736]  ? __pfx_kthread+0x10/0x10
+[    0.178741]  ? __pfx_kthread+0x10/0x10
+[    0.178745]  ret_from_fork_asm+0x1a/0x30
+[    0.178752]  </TASK>
+[    0.179801] Kernel Offset: 0x1cc00000 from 0xffffffff81000000 (relocation range: 0xffffffff80000000-0xffffffffbfffffff)
