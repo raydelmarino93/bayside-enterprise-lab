@@ -12,7 +12,8 @@
     DC01/FW01 were left to the Automatic Stop Action again (write-up problem 35).
     Doing the ordered stop BEFORE asking Windows to shut down removes the race.
 
-    Order: clients, member servers, admin VM, the domain controller, the firewall last.
+    Order: clients, security sensors (SO01, SIEM01; added in Phase 3), member servers,
+    admin VM, the domain controller, the firewall last.
     Each VM gets a guest shutdown (Stop-VM without -TurnOff) and up to 5 minutes.
     A VM that doesn't stop in time is reported, never forced off; the host is then
     NOT shut down, so a hung DC is never cut by accident.
@@ -20,7 +21,7 @@
 #>
 #Requires -RunAsAdministrator
 
-$order    = 'WS01', 'FS01', 'LNX01', 'WIN11-MASTER-TEMPLATE', 'DC01', 'FW01'
+$order    = 'WS01', 'SO01', 'SIEM01', 'LNX01', 'FS01', 'WIN11-MASTER-TEMPLATE', 'DC01', 'FW01'
 $timeout  = 300   # seconds per VM
 $logFile  = 'C:\ProgramData\BaysideLab\lab-shutdown.log'
 
