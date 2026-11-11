@@ -1,0 +1,59 @@
+<!--
+  Bayside Logistics lab - Wazuh tuning for Phase 3.4 (2026-11-04)
+  Four narrow child rules for false positives triaged on 2026-10-29
+  (write-up 03, section 4.6). Each one DOWNGRADES the parent alert
+  to level 3 instead of hiding it (level 0), so the event stays
+  searchable and auditable. Anything that does not match ALL the
+  fields below still raises the original rule.
+  Custom rule IDs: 100200-100204 (100204 added 2026-11-05).
+-->
+<group name="bayside,tuning,">
+
+  <!-- 92213 (level 15): PowerShell writes/deletes __PSScriptPolicyTest_*.ps1 in Temp at every start (AppLocker test).
+       On servers with per-session temp folders (Remote Desktop / Hyper-V enhanced session) the file is in Temp\<session ID>\. -->
+  <rule id="100200" level="3">
+    <if_sid>92213</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\\\Windows\\\\System32\\\\(WindowsPowerShell\\\\v1\.0\\\\powershell(_ise)?|sdiagnhost|ServerManager)\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\\\AppData\\\\Local\\\\Temp\\\\(\d+\\\\)?__PSScriptPolicyTest_[a-z0-9]{8}\.[a-z0-9]{3}\.psm?1$</field>
+    <options>no_full_log</options>
+    <description>Bayside tuning (was 92213): PowerShell AppLocker policy-test file in Temp - expected</description>
+  </rule>
+
+  <!-- 92151 (level 12): Server Manager uses PowerShell internally. -->
+  <rule id="100201" level="3">
+    <if_sid>92151</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\\\Windows\\\\System32\\\\ServerManager\.exe$</field>
+    <options>no_full_log</options>
+    <description>Bayside tuning (was 92151): Server Manager loaded the PowerShell automation library - expected</description>
+  </rule>
+
+  <!-- 92910 (level 12): per-user OneDrive accesses explorer.exe (shell integration). Path only: event 10 has no signature field. -->
+  <rule id="100202" level="3">
+    <if_sid>92910</if_sid>
+    <field name="win.eventdata.sourceImage" type="pcre2">(?i)^C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Local\\\\Microsoft\\\\OneDrive\\\\OneDrive\.exe$</field>
+    <field name="win.eventdata.targetImage" type="pcre2">(?i)^C:\\\\Windows\\\\explorer\.exe$</field>
+    <options>no_full_log</options>
+    <description>Bayside tuning (was 92910): per-user OneDrive.exe accessed explorer.exe - expected</description>
+  </rule>
+
+  <!-- 92058 (level 12): hourly Program Compatibility Assistant maintenance (sdbinst -m -bg from PcaSvc). -->
+  <rule id="100203" level="3">
+    <if_sid>92058</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\\\Windows\\\\System32\\\\sdbinst\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)sdbinst(\.exe)?"?\s+-m\s+-bg\s*$</field>
+    <field name="win.eventdata.parentCommandLine" type="pcre2">(?i)svchost\.exe"?\s+-k\s+LocalSystemNetworkRestricted\s+-p\s+-s\s+PcaSvc\s*$</field>
+    <options>no_full_log</options>
+    <description>Bayside tuning (was 92058): PcaSvc maintenance sdbinst -m -bg - expected</description>
+  </rule>
+
+  <!-- 92205 (level 9): the same PowerShell policy-test file, written by PowerShell running as SYSTEM into C:\Windows\SystemTemp\
+       (seen at agent start / boot on DC01, FS01 and WS01; 32-bit SysWOW64 PowerShell on WS01). Parent chain 92203 -> 92205, so 100200 never sees it. -->
+  <rule id="100204" level="3">
+    <if_sid>92205</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)^C:\\\\Windows\\\\(System32|SysWOW64)\\\\WindowsPowerShell\\\\v1\.0\\\\powershell\.exe$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)^C:\\\\Windows\\\\SystemTemp\\\\__PSScriptPolicyTest_[a-z0-9]{8}\.[a-z0-9]{3}\.psm?1$</field>
+    <options>no_full_log</options>
+    <description>Bayside tuning (was 92205): PowerShell AppLocker policy-test file in Windows SystemTemp - expected</description>
+  </rule>
+
+</group>
