@@ -1,0 +1,99 @@
+<!--
+  Bayside Logistics lab - Wazuh detection rules for Phase 3.5 (2026-11-12)
+  Detections that close gaps found by the Phase 3.4 attack campaign.
+  Kept apart from bayside_tuning.xml (false-positive tuning, 100200-100204).
+  Custom rule IDs: 100300-100399.
+    100300-100309  reserved (password spraying - covered today by built-in 60204)
+    100310-100311  lateral movement over SMB with NTLM from the Users VLAN (T1021.002)
+    100320-100324  Kerberoasting (T1558.003): 100320 visibility, 100323 honeypot SPN,
+                   100324 RC4 ticket, 100321 RC4 burst (100322 retired 2026-11-12)
+  Field names checked against upstream Wazuh v4.14.9 (0580-win-security_rules.xml,
+  0840-win_event_channel.xml).
+-->
+<group name="bayside,detection,">
+
+  <!-- 2b. Built-in chain: 60106 (4624/4769 success) -> 92651 (level 0, remote IPv4)
+       -> 92652 (NTLM) -> 92657 (level 6, workstation name present).
+       Campaign technique 10: WS01 -> FS01 C$ with NTLM by IP reached only 92657 L6. -->
+  <rule id="100310" level="8">
+    <if_sid>92657</if_sid>
+    <field name="win.eventdata.logonType" type="pcre2">^3$</field>
+    <field name="win.eventdata.ipAddress" type="pcre2">^(::ffff:)?10\.10\.20\.\d{1,3}$</field>
+    <field name="win.system.computer" type="pcre2">(?i)^(FS01|DC01)\.</field>
+    <description>Bayside: NTLM network logon to server $(win.system.computer) from the Users VLAN ($(win.eventdata.ipAddress)) as $(win.eventdata.targetDomainName)\$(win.eventdata.targetUserName) - possible lateral movement</description>
+    <mitre>
+      <id>T1021.002</id>
+      <id>T1550.002</id>
+    </mitre>
+    <group>lateral_movement,</group>
+  </rule>
+
+  <!-- Same, with a privileged account. Relies on the lab naming convention (adm.*);
+       the real fix is tiering (no domain admin logons from workstations). -->
+  <rule id="100311" level="12">
+    <if_sid>100310</if_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)^adm\.</field>
+    <description>Bayside: PRIVILEGED account $(win.eventdata.targetDomainName)\$(win.eventdata.targetUserName) NTLM network logon to server $(win.system.computer) from workstation $(win.eventdata.ipAddress) - lateral movement with admin credentials</description>
+    <mitre>
+      <id>T1021.002</id>
+      <id>T1078.002</id>
+    </mitre>
+    <group>lateral_movement,</group>
+  </rule>
+
+  <!-- 2c. Base event: a user account (not a computer account) asks the DC for a
+       service ticket (4769). Built-in 60106 is level 3 but its child 92651 is
+       level 0 for any remote IPv4, which silenced most 4769 in campaign technique 11.
+       Parent = both, so the rule applies whichever branch the event took.
+       Kept at level 3 for visibility (searchable), not as a detection. -->
+  <rule id="100320" level="3">
+    <if_sid>60106, 92651</if_sid>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.targetUserName" type="pcre2" negate="yes">\$(@|$)</field>
+    <field name="win.eventdata.serviceName" type="pcre2" negate="yes">(?i)^krbtgt$</field>
+    <description>Bayside: Kerberos service ticket requested by $(win.eventdata.targetUserName) for $(win.eventdata.serviceName) (encryption $(win.eventdata.ticketEncryptionType))</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
+  <!-- Honeypot SPN (honey-roast): svc-sqlreport has a fake SPN that no application uses,
+       so ANY service ticket for it means someone enumerated SPNs and asked for it.
+       Single event, no threshold. Parents: 100320 (user requester) and the built-in
+       branches (computer-account requester). -->
+  <rule id="100323" level="12">
+    <if_sid>60106, 92651, 100320</if_sid>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.serviceName" type="pcre2">(?i)^svc-sqlreport$</field>
+    <description>Bayside: HONEYPOT service ticket - $(win.eventdata.targetUserName) requested a Kerberos ticket for the decoy account svc-sqlreport from $(win.eventdata.ipAddress) - Kerberoasting / SPN reconnaissance</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+    <group>kerberoasting,honeypot,</group>
+  </rule>
+
+  <!-- RC4 service ticket (0x17): the crackable type attackers force. A normal logon in this
+       domain uses AES (0x12), so RC4 is unusual on its own. -->
+  <rule id="100324" level="5">
+    <if_sid>100320</if_sid>
+    <field name="win.eventdata.ticketEncryptionType" type="pcre2">(?i)^0x17$</field>
+    <description>Bayside: RC4 Kerberos service ticket requested by $(win.eventdata.targetUserName) for $(win.eventdata.serviceName)</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+  </rule>
+
+  <!-- Correlation on RC4 only: 3+ RC4 service tickets for the same account within 2 minutes.
+       v1 of this rule counted ANY ticket and fired on a normal user logon (5-7 tickets in
+       under a second) - see the Phase 3.5 negative control, 2026-11-12. -->
+  <rule id="100321" level="10" frequency="3" timeframe="120">
+    <if_matched_sid>100324</if_matched_sid>
+    <same_field>win.eventdata.targetUserName</same_field>
+    <description>Bayside: possible Kerberoasting - $(win.eventdata.targetUserName) requested several RC4 service tickets in a short time</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+    <group>kerberoasting,</group>
+  </rule>
+
+</group>
