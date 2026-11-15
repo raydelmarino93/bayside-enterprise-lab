@@ -376,6 +376,29 @@ Each gap found by the campaign gets a detection, and the **same technique is run
 
 **Still to do in step 3.5:** a Security Onion rule for the exfiltration (technique 9); object-access and directory-service auditing (the refused share access of technique 10, the scheduled task of technique 6, the enumeration of technique 4); Windows LAPS and admin tiering; two tuning rules for noise found on the way — the .NET native-image compiler (`mscorsvw.exe`, 117 level-12 alerts on WS01 in one second) and Wazuh's own `secedit` scan seen through PowerShell (rule 91816); the real 24-hour volume of event 4104 in Sentinel. Technique 8 was not re-run.
 
+### 4.11 Relevance to current threats — FBI FLASH on ARTEX (2026-11-13)
+
+On 13 November 2026 the FBI published [FLASH-20261113-001](https://www.ic3.gov/CSA/2026/261113.pdf) (TLP:CLEAR) about **ARTEX**, an open-source, LLM-driven agentic penetration-testing framework that threat actors use to automate intrusions from reconnaissance to data exfiltration. The FLASH reports intrusions that reached privileged access in under three hours, and lists the techniques observed. Several of them target Active Directory and were part of this lab's own campaign, so the table below maps them to what the lab's sensors showed. A one-page view of every technique tested, in the same phase → activity → ATT&CK layout, is in [attack-coverage.md](attack-coverage.md).
+
+**Honest scope:** this is a small lab domain tested with Atomic Red Team, not with ARTEX. The table shows which of the FLASH's techniques the lab can see, not that it would stop the framework. Web-application, SAML, SSRF and cloud-credential techniques from the FLASH are out of scope: the lab publishes no web applications and runs no cloud workloads.
+
+| Technique in the FLASH (ATT&CK) | In this lab | Status |
+|---|---|---|
+| High volumes of failed logons (password spraying, T1110.003) | Technique 2: Wazuh correlation rule 60204 (level 10) and Sentinel incident 6 ([263](img/phase-3/263-sentinel-t2-rerun-spraying-incident.png)) | ✅ detected |
+| Kerberoasting (T1558.003) | Technique 11: decoy account `svc-sqlreport` → Wazuh rule 100323 (level 12) and Sentinel incident 8 ([293](img/phase-3/293-rerun-t11-sentinel-incident-8-honeypot-spn-high.png)) | ✅ detected |
+| Iterative PowerShell enumeration against domain controllers (T1059.001) | Script Block Logging on DC01, FS01 and WS01 since 2026-11-15; every block reaches Wazuh and Sentinel ([298a](img/phase-3/298a-dc01-eventviewer-4104-verbose-after-gpo-warning-only-before.png)) | 🟡 logged, no enumeration rule yet |
+| Enumeration of Active Directory objects (T1087.002) | Technique 4: low-level alerts on the workstation; the enumeration itself is invisible on the domain controller until directory-service auditing (event 4662) is on | 🟡 gap, planned in step 3.5 |
+| Lateral movement with stolen credentials (Pass-the-Hash, T1550.002) | Technique 10: a privileged NTLM network logon from a workstation — the logon footprint pass-the-hash also leaves — raises Wazuh rule 100311 (level 12) and Sentinel incident 7 ([272](img/phase-3/272-sentinel-t10-rerun-lateral-incident.png)). Pass-the-hash itself and WinRM were not run | 🟡 partly covered |
+| Credential theft (LSASS, registry hives; the FLASH also lists DCSync) | Technique 7: Defender blocked the LSASS dump and both SIEMs now alert; the SAM hive dump raises Sentinel incident 5 ([256](img/phase-3/256-sentinel-incident-5-registry-hive-dump-fs01-high-attack-graph-DETECTED-AFTER.png)). DCSync was not tested | 🟡 partly covered |
+| Data staged locally before exfiltration (T1074.001) | Technique 9: archive created with `makecab` → Wazuh rules 100331/100332 and Sentinel incident 9 ([317](img/phase-3/317-sentinel-rerun-t9-fs01-incident-9-makecab-archive-medium-DETECTED-AFTER.png)); the HTTP upload was reconstructed by Security Onion, with a dedicated rule still planned | 🟡 staging detected, exfiltration logged |
+| Inventory of which machines lack an endpoint sensor | The campaign's *seen by endpoint / network / cloud / nobody* table (§4.9) documents every blind spot — for example WS01, which is not in Sentinel by design | ✅ documented |
+| Reading Windows LAPS passwords | LAPS is not deployed yet (planned in step 3.5). When it is, read access to the LAPS password is limited to a dedicated admin group and audited | ⬜ planned |
+| LLMNR / NBT-NS poisoning and SMB relay (T1557.001) | Not tested. Added to the hardening backlog: disable LLMNR and NetBIOS over TCP/IP by GPO | ⬜ backlog |
+
+**What the FLASH changes in the plan:**
+- **Speed matters as much as coverage.** The FLASH notes that ARTEX is noisy but fast, which leaves defenders little time. In this lab Wazuh alerted within seconds, while a Sentinel rule that runs every 5 minutes raised its incident 6–10 minutes after the event (problem N). The decoy account is the kind of control that suits this threat: one event, no threshold, no false positives.
+- **New backlog items:** disable LLMNR and NetBIOS over TCP/IP; restrict and audit who can read LAPS passwords; directory-service auditing (event 4662) to see AD enumeration on the domain controller.
+
 ## 5. Problems & fixes
 
 | # | Problem | Root cause | Fix |
