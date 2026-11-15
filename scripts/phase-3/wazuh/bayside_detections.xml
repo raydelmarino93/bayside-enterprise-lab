@@ -7,8 +7,11 @@
     100310-100311  lateral movement over SMB with NTLM from the Users VLAN (T1021.002)
     100320-100324  Kerberoasting (T1558.003): 100320 visibility, 100323 honeypot SPN,
                    100324 RC4 ticket, 100321 RC4 burst (100322 retired 2026-11-12)
+    100330-100332  Defender tampering via PowerShell (T1562.001) and archive staging
+                   with makecab (T1560.001) - added 2026-11-15
   Field names checked against upstream Wazuh v4.14.9 (0580-win-security_rules.xml,
-  0840-win_event_channel.xml).
+  0840-win_event_channel.xml, 0915-win-powershell_rules.xml, 0595-win-sysmon_rules.xml)
+  and against real events from the lab.
 -->
 <group name="bayside,detection,">
 
@@ -94,6 +97,51 @@
       <id>T1558.003</id>
     </mitre>
     <group>kerberoasting,</group>
+  </rule>
+
+  <!-- 4. PowerShell Script Block Logging (event 4104, GPO "BAY - PowerShell Script Block
+       Logging", 2026-11-15). Built-in chain: 91801 (channel, level 0) -> 91802 (script
+       block, level 0). Campaign technique 5 (WS01, 2026-11-09): Tamper Protection blocked
+       Set-MpPreference -DisableRealtimeMonitoring, but nothing logged the attempt.
+       Matches the command text, so it also fires when the change is blocked or is a
+       no-op (e.g. "-DisableRealtimeMonitoring $false"). -->
+  <rule id="100330" level="12">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\b(Set|Add)-MpPreference\b.*\s-(Disable[a-z]+|Exclusion(Path|Process|Extension|IpAddress))\b</field>
+    <description>Bayside: Microsoft Defender settings changed from PowerShell on $(win.system.computer) (disable or exclusion parameter) - possible defense evasion</description>
+    <mitre>
+      <id>T1562.001</id>
+    </mitre>
+    <group>defense_evasion,</group>
+  </rule>
+
+  <!-- makecab.exe writes a file (Sysmon event 11). Campaign technique 9 (FS01,
+       2026-11-11): the archive step was only in the archives index, no rule. Real event:
+       image C:\\WINDOWS\\system32\\makecab.exe, targetFilename C:\\Temp\\art.zip.
+       Note: in that run no Sysmon event 1 had makecab.exe as the image (only the cmd.exe
+       wrapper), so the file creation is the reliable signal. -->
+  <rule id="100331" level="8">
+    <if_sid>61613</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\makecab\.exe$</field>
+    <description>Bayside: makecab.exe created $(win.eventdata.targetFilename) on $(win.system.computer) - possible data staged for exfiltration</description>
+    <mitre>
+      <id>T1560.001</id>
+      <id>T1074.001</id>
+    </mitre>
+    <group>collection,</group>
+  </rule>
+
+  <!-- Process creation whose command line runs makecab (the cmd.exe wrapper, or makecab
+       itself if logged). Parents: 61603 (any process creation) and 92052 (cmd.exe started
+       by an abnormal process, level 4), which took the cmd.exe wrapper in the campaign. -->
+  <rule id="100332" level="6">
+    <if_sid>61603, 92052</if_sid>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bmakecab(\.exe)?("|\s|$)</field>
+    <description>Bayside: command line runs makecab on $(win.system.computer): $(win.eventdata.commandLine)</description>
+    <mitre>
+      <id>T1560.001</id>
+    </mitre>
+    <group>collection,</group>
   </rule>
 
 </group>

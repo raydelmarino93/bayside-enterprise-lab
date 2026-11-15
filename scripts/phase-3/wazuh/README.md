@@ -27,7 +27,7 @@ Two files, two jobs: `bayside_tuning.xml` **lowers** known false positives; `bay
 
 ## Detection rules — `bayside_detections.xml` (Phase 3.5)
 
-Written to close the gaps found by the attack campaign ([Phase 3, sections 4.9–4.10](../../../projects/03-detection-and-response.md)). Each rule was proven by re-running the same campaign technique, and checked with a **negative control** (normal activity must not fire it). IDs 100300–100399; 100300–100309 are reserved (password spraying is already covered by built-in rule 60204).
+Written to close the gaps found by the attack campaign ([Phase 3, sections 4.9–4.10](../../../projects/03-detection-and-response.md)). Each rule was proven by re-running the same campaign technique; where normal activity looks like the attack (Kerberos tickets), it was also checked with a **negative control** (normal activity must not fire it). IDs 100300–100399; 100300–100309 are reserved (password spraying is already covered by built-in rule 60204).
 
 | Rule | Level | Fires when | Campaign technique |
 |---|---|---|---|
@@ -37,12 +37,18 @@ Written to close the gaps found by the attack campaign ([Phase 3, sections 4.9�
 | 100323 | 12 | Any service ticket for the decoy account `svc-sqlreport` (honeypot SPN that no application uses) | Kerberoasting / SPN reconnaissance |
 | 100324 | 5 | Child of 100320: the ticket uses RC4 (`0x17`), the type cracking tools request | Kerberoasting with RC4 |
 | 100321 | 10 | 3 or more RC4 tickets (100324) for the same account within 120 s | Kerberoasting with RC4 |
+| 100330 | 12 | Child of 91802 (PowerShell script block, event 4104): the script text runs `Set-MpPreference` or `Add-MpPreference` with a `-Disable…` or `-Exclusion…` parameter | Impair defences — Defender tampering (T1562.001) |
+| 100331 | 8 | Child of 61613 (Sysmon event 11, file created): the creating process is `makecab.exe` | Archive collected data (T1560.001), local staging (T1074.001) |
+| 100332 | 6 | Children of 61603 (process created) and 92052 (`cmd.exe` started by an abnormal process): the command line runs `makecab` | Archive collected data (T1560.001) |
 
 ### Design choices
 - **Why 4769 needed its own base rule:** built-in 60106 covers event 4769, but its child 92651 is **level 0** for any remote IPv4 address, so tickets requested from another machine never raised an alert. Rule 100320 has both 60106 and 92651 as parents, so it applies whichever branch the event takes.
 - **Why a honeypot instead of a volume threshold:** the first version counted tickets for different services from one account in two minutes and fired on an ordinary user logon — a Windows logon requests five to seven service tickets in under a second, as many as the attack. Also, `different_field` only requires each earlier event to differ from the **current** one, not from each other (Wazuh v4.14.9 source, `Search_LastSids`), and `frequency="N"` means N events in total. The decoy account turns any ticket for it into a single, high-confidence event. The account has a long random password, so a stolen ticket for it cannot be cracked; it stays in AD as a permanent control.
 - **Lateral-movement limits:** 100310 also fires when an ordinary user authenticates and is then refused by the share's permissions (the refusal itself needs object-access auditing, event 5140). 100311 depends on the `adm.` naming convention; admin tiering is the real fix.
-- Field names checked against upstream Wazuh v4.14.9 (`0580-win-security_rules.xml`, `0840-win_event_channel.xml`) and against real 4769 events from the lab.
+- **Rules 100330–100332 need two collection changes first:** PowerShell Script Block Logging turned on by GPO (`BAY - PowerShell Script Block Logging`) and the `Microsoft-Windows-PowerShell/Operational` channel added to the Windows block of the `default` group's `agent.conf`. Built-in rules 91801 and 91802 are level 0, so an ordinary script block only reaches the archives index; 100330 raises the dangerous ones.
+- **100330 matches the command text, not the outcome:** it also fires when Tamper Protection blocks the change or when the command changes nothing (`-DisableRealtimeMonitoring $false`). Limitation: Wazuh follows one child rule per event, so a built-in child of 91802 that matches the same block first would take it.
+- **makecab on the file it creates (100331), not on its process:** in the campaign, Sysmon logged no process creation with `makecab.exe` as the image — only the `cmd.exe` wrapper — but always the file creation. 100332 adds the command line as context; its second parent, 92052, is the rule that took the wrapper's process event.
+- Field names checked against upstream Wazuh v4.14.9 (`0580-win-security_rules.xml`, `0840-win_event_channel.xml`, `0915-win-powershell_rules.xml`, `0595-win-sysmon_rules.xml`) and against real events from the lab (4769 tickets; `scriptBlockText`; Sysmon `image`, `targetFilename`, `commandLine`).
 
 ### Install (Wazuh dashboard)
 *Server management → Rules → Add new rules file* → name `bayside_detections.xml` → paste the file → *Save* → *Server management → Status → Restart manager*.
