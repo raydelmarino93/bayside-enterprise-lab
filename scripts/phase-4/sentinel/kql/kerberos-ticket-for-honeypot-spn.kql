@@ -1,0 +1,13 @@
+// Bayside - Kerberos ticket for honeypot SPN
+// Severity: High | Tactics: CredentialAccess | ATT&CK: T1558.003
+// Runs every PT5M, looks back PT5M; alert when results > 0
+// Exported from Microsoft Sentinel on 2026-11-16 (source of truth: ../bayside-sentinel-analytics-rules.json)
+
+SecurityEvent
+| where EventID == 4769
+| extend ServiceAccount = extract(@'Name="ServiceName">([^<]*)<', 1, EventData),
+         Requester = extract(@'Name="TargetUserName">([^<]*)<', 1, EventData),
+         TicketEncryption = extract(@'Name="TicketEncryptionType">([^<]*)<', 1, EventData),
+         ClientIP = replace_string(extract(@'Name="IpAddress">([^<]*)<', 1, EventData), "::ffff:", "")
+| where ServiceAccount =~ "svc-sqlreport"
+| project TimeGenerated, Computer, Requester, ServiceAccount, TicketEncryption, ClientIP

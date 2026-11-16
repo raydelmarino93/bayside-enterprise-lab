@@ -1,0 +1,13 @@
+// Bayside - Archive created with makecab
+// Severity: Medium | Tactics: Collection | ATT&CK: T1560.001
+// Runs every PT5M, looks back PT5M; alert when results > 0
+// Exported from Microsoft Sentinel on 2026-11-16 (source of truth: ../bayside-sentinel-analytics-rules.json)
+
+Event
+| where Source == "Microsoft-Windows-Sysmon" and EventID == 11
+| where RenderedDescription has "makecab.exe"
+| extend Image = extract(@"Image:\s*(.+?)\s+TargetFilename:", 1, RenderedDescription),
+         TargetFile = extract(@"TargetFilename:\s*(.+?)\s+CreationUtcTime:", 1, RenderedDescription),
+         User = extract(@"\sUser:\s*(\S+)", 1, RenderedDescription)
+| where Image endswith @"\makecab.exe"
+| project TimeGenerated, Computer, User, Image, TargetFile

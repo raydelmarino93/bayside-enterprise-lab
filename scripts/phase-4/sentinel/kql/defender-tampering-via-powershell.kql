@@ -1,0 +1,10 @@
+// Bayside - Defender tampering via PowerShell
+// Severity: High | Tactics: DefenseEvasion | ATT&CK: T1562.001
+// Runs every PT5M, looks back PT5M; alert when results > 0
+// Exported from Microsoft Sentinel on 2026-11-16 (source of truth: ../bayside-sentinel-analytics-rules.json)
+
+Event
+| where EventLog == "Microsoft-Windows-PowerShell/Operational" and EventID == 4104
+| extend ScriptText = extract(@"(?s)Creating Scriptblock text \(\d+ of \d+\):\s*(.*?)\s+ScriptBlock ID:", 1, RenderedDescription)
+| where ScriptText matches regex @"(?is)\b(Set|Add)-MpPreference\b.*\s-(Disable[a-z]+|Exclusion(Path|Process|Extension|IpAddress))\b"
+| project TimeGenerated, Computer, UserName, ScriptText

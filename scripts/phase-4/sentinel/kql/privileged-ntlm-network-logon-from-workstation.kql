@@ -1,0 +1,15 @@
+// Bayside - Privileged NTLM network logon from workstation
+// Severity: High | Tactics: LateralMovement | ATT&CK: T1021.002
+// Runs every PT5M, looks back PT5M; alert when results > 0
+// Exported from Microsoft Sentinel on 2026-11-16 (source of truth: ../bayside-sentinel-analytics-rules.json)
+
+let Logons = SecurityEvent
+| where EventID == 4624 and LogonType == 3 and AuthenticationPackageName == "NTLM"
+| where IpAddress startswith "10.10.20." or IpAddress startswith "::ffff:10.10.20."
+| project LogonTime = TimeGenerated, Computer, TargetAccount = strcat(TargetDomainName, "\\", TargetUserName), IpAddress, WorkstationName, TargetLogonId;
+let Privileged = SecurityEvent
+| where EventID == 4672
+| project PrivTime = TimeGenerated, PrivComputer = Computer, SubjectLogonId, PrivilegeList;
+Logons
+| join kind=inner Privileged on $left.Computer == $right.PrivComputer, $left.TargetLogonId == $right.SubjectLogonId
+| project LogonTime, Computer, TargetAccount, IpAddress, WorkstationName, TargetLogonId, PrivilegeList
