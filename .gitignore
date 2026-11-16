@@ -2,6 +2,8 @@
 # Raw screenshots (may show home network details) and personal notes.
 _screenshots-private/
 _private/
+# Files the Claude desktop app saves when it sends drafts to the chat.
+Claude outputs/
 
 # --- Secrets: never commit ---
 .env
