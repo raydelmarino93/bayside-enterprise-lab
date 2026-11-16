@@ -313,7 +313,7 @@ In Phase 1, `USERS → DC_SERVERS (any port)` is acceptable; narrowing it to the
 
 **If the client gets no address (`169.254.x.x`):** relay running (*DHCRelay → Log File*) → did it reach DC01? (`C:\Windows\System32\dhcp\DhcpSrvLog-<day>.log`, opens in Notepad) → blocks in the OPNsense Live View.
 
-**PowerShell equivalent (for Phase 2):**
+**PowerShell equivalent (optional):**
 
 ```powershell
 Install-WindowsFeature DHCP -IncludeManagementTools
@@ -417,7 +417,7 @@ The default *Users* and *Computers* are containers, not OUs: GPOs can't be linke
 
 **C.13 Host shutdown order** — don't use a computer shutdown script: it races Hyper-V's own shutdown handling and loses (problem 35). Copy `scripts/phase-1/Stop-BaysideLab.ps1` to `C:\Scripts\` on the host and create a desktop shortcut **Apagar laboratorio** with target `powershell.exe -ExecutionPolicy Bypass -File "C:\Scripts\Stop-BaysideLab.ps1"` and *Properties → Shortcut → Advanced → Run as administrator*. Use it **instead of** *Start → Shut down*: it stops WS01 → FS01 → LNX01 → admin VM → DC01 → FW01 — since Phase 3 WS01 → SO01 → SIEM01 → LNX01 → FS01 → admin VM → DC01 → FW01, so the security sensors stop while DNS and the gateway still exist (guest shutdown, up to 5 min each, never forced), logs to `C:\ProgramData\BaysideLab\lab-shutdown.log`, and asks Y/N before shutting the host down. Because the VMs are already *Off* when Hyper-V stops, every VM that must come back needs *Always start* (problem 38): FW01 0 s → DC01 60 s → FS01 90 s → LNX01 120 s.
 
-In **Phase 2** everything is rebuilt with PowerShell; having both versions in the repo shows the progression.
+**Phase 2** (planned, small) scripts a part of this — AD objects from a CSV file and the WS01 rebuild; keeping the GUI steps next to the PowerShell equivalents shows the progression.
 
 ## 8. WS01 — Windows 11 ✅
 
@@ -492,7 +492,7 @@ USB Deny can only be checked with `gpresult`: Hyper-V doesn't pass USB through a
 ### 8.9 AD subnets (best practice)
 *Tools → Active Directory Sites and Services → Sites → Subnets → New Subnet* → one per lab VLAN, all in `Default-First-Site-Name`, with a description in *Properties*: `10.10.10.0/24` (VLAN 110 - Servers), `10.10.20.0/24` (VLAN 120 - Users), `10.10.30.0/24` (VLAN 130 - DMZ), `10.10.40.0/24` (VLAN 140 - Security). With a single site clients already land in it, but AD now knows the IP plan and is ready for more sites or DCs.
 
-**PowerShell equivalent (for Phase 2):**
+**PowerShell equivalent (optional):**
 
 ```powershell
 # On the host
@@ -579,4 +579,4 @@ sudo systemctl restart sssd
 3. *Checkpoint* on every VM → rename `phase1-complete`.
 4. Right-click the `phase1-complete` **checkpoint** → *Export…* → `S:\Bayside-Lab\exports\<date>` (from the host, never from the VMs). FW01 + DC01 + FS01 + LNX01 = 151 GB. WS01 is not exported (evaluation copy; its virtual TPM would also need the host's *Shielded VM Local Certificates*).
 
-Moved to **Phase 2:** OPNsense configuration exported and **sanitized** (passwords and hashes removed) before committing it — configuration as code.
+**Possible extension** ([lab overview](lab-overview.md#possible-extensions)): OPNsense configuration exported and **sanitized** (passwords and hashes removed) before committing it — configuration as code.
