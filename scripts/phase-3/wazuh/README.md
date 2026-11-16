@@ -41,6 +41,8 @@ Written to close the gaps found by the attack campaign ([Phase 3, sections 4.9â€
 | 100331 | 8 | Child of 61613 (Sysmon event 11, file created): the creating process is `makecab.exe` | Archive collected data (T1560.001), local staging (T1074.001) |
 | 100332 | 6 | Children of 61603 (process created) and 92052 (`cmd.exe` started by an abnormal process): the command line runs `makecab` | Archive collected data (T1560.001) |
 
+Rule ID 100321 was first used by a volume-based Kerberoasting rule that fired on normal logons and was withdrawn (problem L in the Phase 3 write-up, screenshot 273); version 2 of the file reuses the ID for the RC4 burst rule above.
+
 ### Design choices
 - **Why 4769 needed its own base rule:** built-in 60106 covers event 4769, but its child 92651 is **level 0** for any remote IPv4 address, so tickets requested from another machine never raised an alert. Rule 100320 has both 60106 and 92651 as parents, so it applies whichever branch the event takes.
 - **Why a honeypot instead of a volume threshold:** the first version counted tickets for different services from one account in two minutes and fired on an ordinary user logon â€” a Windows logon requests five to seven service tickets in under a second, as many as the attack. Also, `different_field` only requires each earlier event to differ from the **current** one, not from each other (Wazuh v4.14.9 source, `Search_LastSids`), and `frequency="N"` means N events in total. The decoy account turns any ticket for it into a single, high-confidence event. The account has a long random password, so a stolen ticket for it cannot be cracked; it stays in AD as a permanent control.

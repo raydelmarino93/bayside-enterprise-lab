@@ -19,6 +19,9 @@ credentials*
 # above must not silently hide it (e.g. 88-gpo-default-domain-policy-password.png)
 !projects/img/**
 !projects/evidence/**
+# Microsoft Sentinel analytics rules published as code (reviewed, no secrets);
+# password-spraying-against-windows.kql would otherwise match *password* above.
+!scripts/phase-4/sentinel/kql/*.kql
 
 # --- Raw packet captures and event logs (contain real network data) ---
 *.pcap
