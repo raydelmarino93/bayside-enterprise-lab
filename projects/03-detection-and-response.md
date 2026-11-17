@@ -422,7 +422,7 @@ On 13 November 2026 the FBI published [FLASH-20261113-001](https://www.ic3.gov/C
 
 ### 4.12 Relevance to current threats — FBI FLASH on Gootloader (2026-11-16)
 
-On 16 November 2026 the FBI published FLASH CC-111626-MW (TLP:CLEAR) about **Gootloader**, an initial-access framework that poisons search results so that people looking for specific documents — mostly legal ones — land on compromised WordPress sites and download a ZIP file with a JavaScript loader. The FBI links it to ransomware: more than 1,000 infected WordPress sites and over $28 million in ransom payments. The FLASH maps the follow-on activity to ATT&CK, and much of it is the same Active Directory tradecraft as this lab's campaign.
+On 16 November 2026 the FBI published [FLASH CC-111626-MW](https://www.ic3.gov/CSA/2026/261116.pdf) (TLP:CLEAR) about **Gootloader**, an initial-access framework that poisons search results so that people looking for specific documents — mostly legal ones — land on compromised WordPress sites and download a ZIP file with a JavaScript loader. The FBI links it to ransomware: more than 1,000 infected WordPress sites and over $28 million in ransom payments. The FLASH maps the follow-on activity to ATT&CK, and much of it is the same Active Directory tradecraft as this lab's campaign.
 
 **Honest scope:** the lab did not run Gootloader or its JavaScript stage, and it has no WordPress site (the DMZ VLAN is reserved). The table only shows which of the FLASH's post-compromise techniques the lab's sensors saw when the same technique was run with Atomic Red Team.
 
