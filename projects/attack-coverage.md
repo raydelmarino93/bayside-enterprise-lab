@@ -42,7 +42,12 @@ The campaign ran eleven techniques (Phase 3 §4.9). This table has 16 rows becau
 | Lateral Movement | Admin tiering: domain admins cannot sign in to workstations | T1021.002, T1078.002 | ⬜ |
 | Credential Access | Disable LLMNR and NetBIOS over TCP/IP by Group Policy (named in the FBI's ARTEX FLASH) | T1557.001 | ⬜ |
 | Exfiltration | Outbound allowlist for the Servers VLAN | T1048 | ⬜ |
+| Execution | Disable Windows Script Host by Group Policy where no application needs it, or control scripts with AppLocker (named in the FBI's Gootloader FLASH) | T1059.007 | ⬜ |
+| Lateral Movement / Execution | Collect the WMI-Activity and WinRM Operational logs and alert on remote WMI and WinRM use | T1047, T1021.006 | ⬜ |
+| Defense Evasion | Wazuh rule for AMSI (Antimalware Scan Interface) tampering in PowerShell script blocks (event 4104) | T1562.001 | ⬜ |
 
 ---
 
 *Format reference:* FBI FLASH-20261113-001, "Threat Overview of ARTEX Autonomous Penetration Testing Framework", 13 November 2026, TLP:CLEAR (Traffic Light Protocol: no limits on sharing) — [ic3.gov/CSA/2026/261113.pdf](https://www.ic3.gov/CSA/2026/261113.pdf) (retrieved 2026-11-15, SHA256 `3dd86a94d33b29c65f56b4307919b74358e63cfde33a600b61adce5794d169e2`). How the lab's coverage maps to that advisory: [Phase 3 §4.11](03-detection-and-response.md#411-relevance-to-current-threats--fbi-flash-on-artex-2026-11-13).
+
+*Also mapped:* FBI FLASH CC-111626-MW, "Gootloader Malware Using SEO Poisoning and Compromised Websites to Gain Initial Access", 16 November 2026, TLP:CLEAR (copy received 2026-11-17, SHA256 `90c1fb335604e4728993fadd72b6c0f6bf9620a1ecc275cc709e377c96a58312`). How the lab's coverage maps to it: [Phase 3 §4.12](03-detection-and-response.md#412-relevance-to-current-threats--fbi-flash-on-gootloader-2026-11-16).

@@ -1,6 +1,6 @@
 # Phase 4 — Hybrid Cloud (Azure)
 
-> **Status:** 🟨 In progress — built from 2026-10-22 and torn down on 2026-11-16 ($0.00 in Cost analysis that day); still to do: the final cost check on 2026-11-20 and the lessons learned.
+> **Status:** 🟨 In progress — built from 2026-10-22 and torn down on 2026-11-16 ($0.00 in Cost analysis that day); still to do: the final cost check on 2026-11-20.
 
 ## Summary for reviewers
 
@@ -209,7 +209,13 @@ Phase 3 used the workspace as a third sensor next to Wazuh and Security Onion: S
 
 ## 6. Lessons learned
 
-*To be written at the end of the phase.*
+Phase 4 connected the lab to Microsoft Azure for about four weeks on trial credit, then took the paid part apart again. What I take with me:
+
+- **Investigate before working around a control.** When Security defaults blocked the interactive Azure Arc sign-in, I first found out why, then onboarded the servers with a least-privilege service principal (a service identity) instead of a person's account.
+- **Templates are a starting point.** A built-in rule has to be reviewed and adapted to your own environment, and tested before the work is called done. The SSH brute-force template missed the attack on Ubuntu 26.04 until I rewrote it (problem 8).
+- **Cloud detection can be cheap at small scale.** The whole Sentinel run stayed at $0.00 on trial credit (0.092 GB billable in 20 days). A low-traffic lab whose machines are not on 24/7 can afford a lot of detection.
+- **Read the error, then fix the dependency.** The resource-group delete failed with `ExistingAssociationsPreventDelete`. The message pointed to the cause, and disassociating each data collection rule from its servers first let the teardown finish cleanly (problem 9).
+- **Security before convenience in hybrid identity.** Connecting on-premises AD to Entra ID means one stolen password can work on both sides. I would put security before convenience every time and require MFA on both sides. In the lab, Security defaults enforced MFA in the cloud and admin accounts were never synced.
 
 ## 7. Evidence (screenshot checklist)
 

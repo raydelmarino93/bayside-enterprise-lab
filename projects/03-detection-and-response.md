@@ -1,6 +1,6 @@
 # Phase 3 — Detection & Response
 
-> **Status:** 🟨 In progress — steps 3.1–3.4 done; step 3.5 has closed eight detection gaps so far, and the lessons learned are still to be written.
+> **Status:** 🟨 In progress — steps 3.1–3.4 done; step 3.5 has closed eight detection gaps so far.
 
 ## Summary for reviewers
 
@@ -420,6 +420,29 @@ On 13 November 2026 the FBI published [FLASH-20261113-001](https://www.ic3.gov/C
 - **Speed matters as much as coverage.** The FLASH notes that ARTEX is noisy but fast, which leaves defenders little time. In this lab Wazuh alerted within seconds, while a Sentinel rule that runs every 5 minutes raised its incident 6–10 minutes after the event (problem N). The decoy account is the kind of control that suits this threat: one event, no threshold, no false positives.
 - **New backlog items:** disable LLMNR and NetBIOS over TCP/IP; restrict and audit who can read LAPS passwords; directory-service auditing (event 4662) to see AD enumeration on the domain controller.
 
+### 4.12 Relevance to current threats — FBI FLASH on Gootloader (2026-11-16)
+
+On 16 November 2026 the FBI published FLASH CC-111626-MW (TLP:CLEAR) about **Gootloader**, an initial-access framework that poisons search results so that people looking for specific documents — mostly legal ones — land on compromised WordPress sites and download a ZIP file with a JavaScript loader. The FBI links it to ransomware: more than 1,000 infected WordPress sites and over $28 million in ransom payments. The FLASH maps the follow-on activity to ATT&CK, and much of it is the same Active Directory tradecraft as this lab's campaign.
+
+**Honest scope:** the lab did not run Gootloader or its JavaScript stage, and it has no WordPress site (the DMZ VLAN is reserved). The table only shows which of the FLASH's post-compromise techniques the lab's sensors saw when the same technique was run with Atomic Red Team.
+
+| Technique in the FLASH (ATT&CK) | In this lab | Status |
+|---|---|---|
+| Kerberoasting (T1558.003) | Technique 11: decoy account `svc-sqlreport` → Wazuh rule 100323 (level 12) and Sentinel incident 8 ([293](img/phase-3/293-rerun-t11-sentinel-incident-8-honeypot-spn-high.png)) | ✅ detected |
+| SAM and SECURITY hives saved with `reg save` (T1003.002, T1003.004) | Technique 7: a Sentinel rule for `reg save` of the SAM, SYSTEM or SECURITY hive raised incident 5 ([256a](img/phase-3/256a-sentinel-incident-5-registry-hive-dump-t1003-002-custom-details-entities.png)) | ✅ detected |
+| Lateral movement through the `C$` admin share with valid credentials (T1021.002, T1078) | Technique 10: a privileged NTLM network logon from a workstation raises Wazuh rule 100311 (level 12) and Sentinel incident 7 ([272](img/phase-3/272-sentinel-t10-rerun-lateral-incident.png)) | ✅ detected |
+| Network service discovery on ports 445 and 5985 (T1046) | Technique 1: Security Onion raised about 14 signatures for one `nmap` scan ([161](img/phase-3/161-securityonion-14-et-scan-signatures-nmap-PASS.png)); the endpoint saw only the WinRM port | ✅ detected on the network |
+| Domain account, group and computer discovery (T1087.002, T1069.002, T1018) | Technique 4: low-level alerts on the workstation ([176](img/phase-3/176-wazuh-ws01-t1087-002-net-discovery-16-alerts-92031-92036-92039-L3.png)); invisible on the domain controller until directory-service auditing (event 4662) is on | 🟡 logged, gap planned |
+| Current user and system information (T1033, T1082) | Technique 3: low-level alerts and full process trees, no incident ([170](img/phase-3/170-wazuh-fs01-discovery-alerts-8-low-level.png)) | 🟡 logged |
+| PowerShell, and patching AMSI (the Antimalware Scan Interface) to blind Defender (T1059.001, T1562.001) | Script Block Logging (event 4104) reaches Wazuh; changing Defender settings from PowerShell raises Wazuh rule 100330 and Sentinel incident 10 ([314](img/phase-3/314-sentinel-rerun-t5-fs01-incident-10-defender-tampering-high-DETECTED-AFTER.png)). Patching AMSI in memory was not tested | 🟡 partly covered |
+| Pass-the-hash over SMB (T1550.002) | Same logon footprint as technique 10 above; pass-the-hash itself was not run | 🟡 partly covered |
+| WinRM (T1021.006), WMI (T1047) and remote service execution (T1569.002) | Not tested. The WMI-Activity and WinRM Operational logs the FLASH recommends are not collected | ⬜ backlog |
+| Initial access: a JavaScript file run by Windows Script Host (T1059.007) | Not tested. Added to the hardening backlog: disable Windows Script Host by Group Policy where nothing needs it, or control scripts with AppLocker | ⬜ backlog |
+
+**What the FLASH changes in the plan:**
+- **The log sources the FBI lists match what the lab collects for the core of the attack** — PowerShell event 4104, Security events 4624 and 4769, and Sysmon — and point at what it misses: WMI-Activity and WinRM Operational logs.
+- **New backlog items:** disable Windows Script Host where it is not needed; collect WMI-Activity and WinRM Operational logs and alert on remote use; a Wazuh rule for AMSI tampering in PowerShell script blocks.
+
 ## 5. Problems & fixes
 
 | # | Problem | Root cause | Fix |
@@ -459,7 +482,15 @@ Smaller observations (no fix needed yet): the Wazuh installer wizard proposed 8 
 
 ## 6. Lessons learned
 
-*To be written in my own words at the end of the phase.*
+Phase 3 gave me hands-on practice in detection and response: building sensors, attacking my own lab and checking what each layer really saw. What I take with me:
+
+- **Logged is not detected.** An event that is only recorded, with no alert, may never be noticed. Detections need alerts.
+- **One layer is never enough.** Defender stopped the LSASS credential dump, yet no SIEM saw it. Defense in depth only works if every layer also reports what it does.
+- **Don't trust a single sensor.** The same Suricata engine raised one alert on the firewall and about fourteen on Security Onion for the same scan: placement and configuration decide what a sensor sees. With the resources, I would always run more than one, and never fully trust a sensor unless I built it and verified that it detects what I need.
+- **Clean the data before analysing it.** A rule that fires on normal activity buries the real attack. My first Kerberoasting rule fired on an ordinary logon, so now I tune out the noise first and test every rule against normal activity before trusting it.
+- **Investigate to the root cause before calling something fixed.** Hyper-V port mirroring died a minute after every boot (problem E), and it only made sense after testing each step, one at a time.
+- **Precise, readable detections.** Next time I would write narrower rules from the start and organize the alerts so an analyst gets straight to the point.
+- **Still learning.** This phase gave me real detection-and-response experience and showed me how much is left to learn. I will keep building a stronger home lab, with alerts tuned to keep false positives to a minimum.
 
 ## 7. Evidence (screenshot checklist)
 
