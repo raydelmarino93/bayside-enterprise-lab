@@ -7,10 +7,10 @@
 **Goal:** give the lab endpoint, network and cloud sensors, attack it on purpose with MITRE ATT&CK techniques (a public catalogue of attacker behaviour), and measure honestly what each layer sees — then close the gaps.
 
 **Results**
-- **Three sensor layers:** a Wazuh SIEM (security information and event management) with Sysmon on the Windows hosts; Suricata IDS (intrusion detection system) on the firewall; Security Onion on a Hyper-V mirrored port; plus Microsoft Sentinel as a cloud sensor while Phase 4 ran.
+- **Three monitoring layers:** *endpoint* — a Wazuh SIEM (security information and event management) with Sysmon and Microsoft Defender on the Windows hosts; *network* — Suricata IDS (intrusion detection system) on the firewall and Security Onion on a Hyper-V mirrored port; *cloud* — Microsoft Sentinel while Phase 4 ran. Each layer was measured during the attack campaign.
 - **An 11-technique attack campaign** from an isolated attacker VLAN (Kali Linux, Atomic Red Team), one technique at a time, summarized in a *seen by endpoint / network / cloud / nobody* table (§4.9) and a [one-page coverage view](attack-coverage.md).
 - **Main finding:** being logged is not being detected. Defender blocked an LSASS (Local Security Authority Subsystem Service) credential dump and Tamper Protection blocked an attempt to switch Defender off, yet no SIEM saw either: Defender's log channel was not collected, and the tampering left no event until PowerShell Script Block Logging was turned on.
-- **Eight gaps closed** with new Wazuh and Sentinel rules, each proven by re-running the same technique (§4.10); the rules are published as code.
+- **Eight detection gaps addressed** with new Wazuh XML and Sentinel KQL rules, each re-tested by running the same technique again and checked against a negative control (§4.10); the rules are published as code. Honest limits: one cloud re-run used a safe variant, domain discovery is only partly covered, and only the archive half of the exfiltration technique has a rule.
 - **14 problems** (A–N) documented with root cause and fix — for example Hyper-V port mirroring that died a minute after every boot (problem E).
 
 | Network sensor: 14 signatures for one scan | Gap closed: Defender detection now reaches Wazuh | Kerberoasting caught by a decoy account in Sentinel |
@@ -20,6 +20,52 @@
 **Skills:** Wazuh · Sysmon · Windows event logging (Script Block Logging, Kerberos events) · Suricata · Security Onion and Zeek · Hyper-V port mirroring · Kali Linux and Atomic Red Team · MITRE ATT&CK mapping · detection engineering in Wazuh XML and KQL (Kusto Query Language) · alert triage and tuning.
 
 > **Evidence:** screenshots are published in [`img/phase-3/`](img/phase-3/). Most contain only lab data (`10.10.x.x`, Bayside hosts); the Microsoft Azure and Defender portal screenshots have account names, IDs and the tenant domain blacked out (for example [124d](img/phase-3/124d-sentinel-incident-2-closed-benign-positive-security-testing-AFTER.png), [282](img/phase-3/282-arc-dc01-onboarding-script-connected-machine-to-azure.png), [319b](img/phase-3/319b-sentinel-cases-incidents-9-10-closed-benign-positive.png)). Text evidence is in [`evidence/phase-3/`](evidence/phase-3/). Detection content is published as code: the Sysmon configuration in [`../scripts/phase-3/sysmon/`](../scripts/phase-3/sysmon/), the Wazuh rules in [`../scripts/phase-3/wazuh/`](../scripts/phase-3/wazuh/) and the Microsoft Sentinel rules in [`../scripts/phase-4/sentinel/`](../scripts/phase-4/sentinel/).
+
+
+### Sample detection logic
+
+Two of the rules written in step 3.5, copied unchanged from the published files ([all Wazuh rules](../scripts/phase-3/wazuh/) · [all Sentinel rules](../scripts/phase-4/sentinel/)).
+
+<details>
+<summary><strong>KQL (Sentinel) — privileged NTLM logon from a workstation: joins the network logon (4624) with the special-privileges event (4672) of the same logon session</strong></summary>
+
+```kql
+// Bayside - Privileged NTLM network logon from workstation
+// Severity: High | Tactics: LateralMovement | ATT&CK: T1021.002
+// Runs every PT5M, looks back PT5M; alert when results > 0
+// Exported from Microsoft Sentinel on 2026-11-16 (source of truth: ../bayside-sentinel-analytics-rules.json)
+
+let Logons = SecurityEvent
+| where EventID == 4624 and LogonType == 3 and AuthenticationPackageName == "NTLM"
+| where IpAddress startswith "10.10.20." or IpAddress startswith "::ffff:10.10.20."
+| project LogonTime = TimeGenerated, Computer, TargetAccount = strcat(TargetDomainName, "\\", TargetUserName), IpAddress, WorkstationName, TargetLogonId;
+let Privileged = SecurityEvent
+| where EventID == 4672
+| project PrivTime = TimeGenerated, PrivComputer = Computer, SubjectLogonId, PrivilegeList;
+Logons
+| join kind=inner Privileged on $left.Computer == $right.PrivComputer, $left.TargetLogonId == $right.SubjectLogonId
+| project LogonTime, Computer, TargetAccount, IpAddress, WorkstationName, TargetLogonId, PrivilegeList
+```
+
+</details>
+
+<details>
+<summary><strong>Wazuh XML — Kerberoasting caught by a decoy account: any service ticket for the fake SPN <code>svc-sqlreport</code> raises a level-12 alert</strong></summary>
+
+```xml
+  <rule id="100323" level="12">
+    <if_sid>60106, 92651, 100320</if_sid>
+    <field name="win.system.eventID">^4769$</field>
+    <field name="win.eventdata.serviceName" type="pcre2">(?i)^svc-sqlreport$</field>
+    <description>Bayside: HONEYPOT service ticket - $(win.eventdata.targetUserName) requested a Kerberos ticket for the decoy account svc-sqlreport from $(win.eventdata.ipAddress) - Kerberoasting / SPN reconnaissance</description>
+    <mitre>
+      <id>T1558.003</id>
+    </mitre>
+    <group>kerberoasting,honeypot,</group>
+  </rule>
+```
+
+</details>
 
 ---
 
@@ -263,7 +309,7 @@ Before attacking anything, every piece the campaign needs was built and checked:
 
 **Pre-flight: two techniques through every sensor (2026-11-06)**
 
-No screenshots of the pre-flight were saved (numbers 149–158 are unused); what follows is what each console showed at the time.
+The pre-flight results were checked live in each console and are recorded in text below.
 
 19. Encrypted firewall backup, then the RED internet rule **disabled**; the firewall log showed Kali's outbound traffic blocked by the default-deny rule. From here KALI01 reaches only its targets.
 20. **SSH brute force, KALI01 → LNX01 (ATT&CK T1110):** 12 attempts in 9 seconds with a non-existent user, no valid login.
@@ -287,7 +333,7 @@ What it shows, ahead of the full campaign: no single layer sees everything; a lo
 
 ### 4.9 Step 3.4 — the attack campaign (2026-11-06 to 2026-11-11)
 
-With every sensor in place, eleven ATT&CK techniques were run against the lab, **one at a time**, each followed by a check of what every sensor recorded. The attacker is KALI01 (VLAN 160); the targets are LNX01, FS01 and WS01; DC01 is only queried remotely, never a host where anything runs (it is Tier 0). I ran each offensive step with the standard tooling — `nmap`, and Atomic Red Team by test number — while the detection checks, timing and the evidence below were worked through with Claude (Anthropic) as an assistant. Times are UTC. This is a **detection-validation (purple-team)** exercise in an isolated lab: the goal is not to "win" but to measure, honestly, which layer sees what — and the recurring answer is that *being logged, being alerted and being correlated into an incident are three different things*.
+With every sensor in place, eleven ATT&CK techniques were run against the lab, **one at a time**, each followed by a check of what every sensor recorded. The attacker is KALI01 (VLAN 160); the targets are LNX01, FS01 and WS01; DC01 is only queried remotely, never a host where anything runs (it is Tier 0). I ran every attack step (`nmap`, and Atomic Red Team by test number) and checked each sensor's console myself. Claude (Anthropic) was my assistant throughout: it helped me plan the tests, draft and debug the queries and rules, and write up the results. A rule was kept only after it fired on a live re-run in the lab. Times are UTC. This is a **detection-validation (purple-team)** exercise in an isolated lab: the goal is not to "win" but to measure, honestly, which layer sees what — and the recurring answer is that *being logged, being alerted and being correlated into an incident are three different things*.
 
 The pre-flight (§4.8) had already sent two techniques through every sensor: the SSH brute force, which is not part of the eleven, and a small discovery test (T1033), which the campaign repeats inside technique 3. The table at the end is the phase deliverable.
 
@@ -495,6 +541,9 @@ Phase 3 gave me hands-on practice in detection and response: building sensors, a
 ## 7. Evidence (screenshot checklist)
 
 Every screenshot is in [`img/phase-3/`](img/phase-3/). ✅ = captured.
+
+<details>
+<summary><strong>Full evidence checklist (200 items) — click to expand</strong></summary>
 
 | Evidence | File | |
 |---|---|---|
@@ -714,3 +763,5 @@ Every screenshot is linked inline in §4.10; the strongest per closed gap:
 | Script Block Logging + Defender tampering (T5) | [`298a-dc01-eventviewer-4104-verbose-after-gpo-warning-only-before.png`](img/phase-3/298a-dc01-eventviewer-4104-verbose-after-gpo-warning-only-before.png), [`312-wazuh-rerun-t5-ws01-100330-L12-DETECTED-AFTER.png`](img/phase-3/312-wazuh-rerun-t5-ws01-100330-L12-DETECTED-AFTER.png), [`314-sentinel-rerun-t5-fs01-incident-10-defender-tampering-high-DETECTED-AFTER.png`](img/phase-3/314-sentinel-rerun-t5-fs01-incident-10-defender-tampering-high-DETECTED-AFTER.png) | ✅ |
 | Archive with `makecab` (T9) | [`316a-wazuh-rerun-t9-fs01-makecab-targetfilename-commandline.png`](img/phase-3/316a-wazuh-rerun-t9-fs01-makecab-targetfilename-commandline.png), [`317-sentinel-rerun-t9-fs01-incident-9-makecab-archive-medium-DETECTED-AFTER.png`](img/phase-3/317-sentinel-rerun-t9-fs01-incident-9-makecab-archive-medium-DETECTED-AFTER.png) | ✅ |
 | Event 4104 volume in Sentinel before the teardown: per host / by event size | [`320-sentinel-4104-volume-24h-per-host.png`](img/phase-3/320-sentinel-4104-volume-24h-per-host.png), [`320a-sentinel-4104-event-size-buckets.png`](img/phase-3/320a-sentinel-4104-event-size-buckets.png) | ✅ |
+
+</details>

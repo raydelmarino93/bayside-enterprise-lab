@@ -8,6 +8,11 @@
 
 **Status.** ✅ detected with an alert or incident · 🟡 recorded but not alerted, or only partly covered · ⬜ planned next.
 
+**Key findings at a glance**
+- **Logged is not detected.** Defender blocked an LSASS credential dump and Tamper Protection blocked an attempt to switch Defender off, yet neither SIEM showed either until the Defender Operational channel and PowerShell Script Block Logging (event 4104) were collected.
+- **Sensor placement matters.** The same nmap scan raised about 14 Suricata signatures on Security Onion's mirrored port but only partial alerts on the firewall's own Suricata.
+- **A decoy beat a threshold.** A volume-based Kerberoasting rule failed its negative control (a normal logon fired it); a decoy service account (`svc-sqlreport`) gave a single-event, high-severity alert in Wazuh and Sentinel, with no false positives in the negative-control test.
+
 ## Techniques tested
 
 The campaign ran eleven techniques (Phase 3 §4.9). This table has 16 rows because it adds the SSH brute force from the pre-flight and splits three campaign techniques into their sub-techniques (persistence into three rows; credential dumping and archive-plus-exfiltration into two each).
