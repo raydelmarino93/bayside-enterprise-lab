@@ -45,6 +45,8 @@ The campaign ran eleven techniques (Phase 3 §4.9). This table has 16 rows becau
 | Execution | Disable Windows Script Host by Group Policy where no application needs it, or control scripts with AppLocker (named in the FBI's Gootloader FLASH) | T1059.007 | ⬜ |
 | Lateral Movement / Execution | Collect the WMI-Activity and WinRM Operational logs and alert on remote WMI and WinRM use | T1047, T1021.006 | ⬜ |
 | Defense Evasion | Wazuh rule for AMSI (Antimalware Scan Interface) tampering in PowerShell script blocks (event 4104) | T1562.001 | ⬜ |
+| Credential Access | Re-run technique 8 (credentials in files) after tuning, to confirm it is still logged | T1552.001 | ⬜ |
+| Detection quality | Two narrow tuning rules for known noise: the .NET native-image compiler (`mscorsvw.exe`) and Wazuh's own `secedit` scan seen through PowerShell (rule 91816) | — | ⬜ |
 
 ---
 

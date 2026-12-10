@@ -1,6 +1,6 @@
 # Phase 3 — Detection & Response
 
-> **Status:** 🟨 In progress — steps 3.1–3.4 done; step 3.5 has closed eight detection gaps so far.
+> **Status:** ✅ Complete — sensors on three layers, an 11-technique attack campaign, and eight detection gaps closed and re-tested; the remaining gaps are the planned next steps ([attack coverage — Next](attack-coverage.md#next--planned-hardening-and-detections)).
 
 ## Summary for reviewers
 
@@ -35,7 +35,7 @@ Phase 3 plan:
 | 3.2 | Suricata on OPNsense (IDS (intrusion detection system) only) → Wazuh | ✅ 2026-10-29 |
 | 3.3 | Security Onion (Eval) with Hyper-V port mirroring | ✅ 2026-10-30 / 11-01 |
 | 3.4 | Attack campaign (Kali + Atomic Red Team), every sensor recording | ✅ 2026-11-06 / 11 (11 techniques) |
-| 3.5 | Comparison "seen by endpoint / network / cloud / nobody", MITRE ATT&CK mapping, new detection rules, re-run | 🟨 in progress (from 2026-11-12) |
+| 3.5 | Comparison "seen by endpoint / network / cloud / nobody", MITRE ATT&CK mapping, new detection rules, re-run | ✅ 2026-11-12 to 2026-11-16 |
 
 The campaign runs **before** the Phase 4 Sentinel teardown, so Microsoft Sentinel acts as a third sensor next to the endpoint (Wazuh + Sysmon) and network (Suricata, Security Onion) ones. Sentinel ran until the Phase 4 teardown on 2026-11-16; its analytics rules are kept as code in [`scripts/phase-4/sentinel/`](../scripts/phase-4/sentinel/README.md).
 
@@ -133,7 +133,7 @@ Network sensor (3.3), all on the private Hyper-V switch LAB-INT:
 | **Sentinel queries are tested on the campaign's own data before the rule is saved** | The campaign events (6/11–11/11) were still in the workspace, so each query was checked against the real attack first — it caught two field-extraction mistakes before they reached a rule (problem K). |
 | **Every detection gets a negative control: normal use must NOT fire it** | A rule that also fires on everyday activity is noise. The negative control caught a Kerberoasting rule that fired on every user logon before it was accepted (problem L). |
 | **Kerberoasting detected with a decoy account (honeypot service principal name, SPN), not a volume threshold** | In this small domain a normal logon asks for as many service tickets as the attack did, so no threshold separates them. A decoy service account that no application uses turns any ticket for it into a single, high-confidence event. The decoy stays after step 3.5 as a permanent control; it has a long random password, so a stolen ticket for it cannot be cracked. |
-| **Privileged accounts recognised by the `adm.` naming convention in the lateral-movement rule** | Simple and documented; the real fix is admin tiering (no domain-admin logons from workstations), planned later in step 3.5. |
+| **Privileged accounts recognised by the `adm.` naming convention in the lateral-movement rule** | Simple and documented; the real fix is admin tiering (no domain-admin logons from workstations), planned as a next step ([attack coverage — Next](attack-coverage.md#next--planned-hardening-and-detections)). |
 | **DC01 in Azure Arc, locked down as Tier 0: only the Azure Monitor Agent extension allowed, guest configuration and incoming connections off, no automatic upgrades; one-day onboarding secret; removed at the Sentinel teardown** | Without the domain controller the cloud was blind to every attack against it (Kerberoasting, domain discovery). It is the most valuable machine, so the agent is limited to what the data collection needs — an extension allowlist is what Microsoft's extension-security guidance describes. It leaves Azure with the rest of Phase 4. |
 | **Kerberos service tickets (4769) collected by their own data collection rule** | Microsoft's *Common* Security event set, used for FS01, does not include 4769. One extra rule with one event ID keeps the volume small and leaves the existing rule unchanged. |
 | **Script Block Logging by GPO (`BAY - PowerShell Script Block Logging`), linked to the Computers and Domain Controllers OUs (organizational units); no start/stop events, no transcription, no Protected Event Logging** | It records the text of every PowerShell block, also commands typed inside an open session, which start no new process. Start/stop events (4105/4106) only add noise; Protected Event Logging (encrypting the text with a certificate) is more than a lab needs. The GPO first copied the Sentinel rule prefix and was renamed to the existing `BAY - ` GPO convention. |
@@ -357,7 +357,7 @@ The pre-flight (§4.8) had already sent two techniques through every sensor: the
 
 Each gap gets a rule, and the technique is run again to prove the gap is closed — the before/after that makes step 3.5.
 
-### 4.10 Step 3.5 — closing the gaps and re-running the attacks (2026-11-12 to 11-15, in progress)
+### 4.10 Step 3.5 — closing the gaps and re-running the attacks (2026-11-12 to 2026-11-16)
 
 Each gap found by the campaign gets a detection, and the **same technique is run again** to prove it. Before saving a Sentinel rule, its query is tested on the campaign's own data; before accepting a Wazuh rule, a **negative control** checks that normal use does not fire it. Every incident created by a re-run was closed as *Benign Positive — Security Testing*. Times are local (EST).
 
@@ -377,7 +377,7 @@ Each gap found by the campaign gets a detection, and the **same technique is run
 
 8. **Staging data in an archive with `makecab` now detected (technique 9).** The campaign data had no process-creation event with `makecab.exe` as the image — only the `cmd.exe` wrapper that ran it — but it did have the **file makecab created** (Sysmon event 11) ([219](img/phase-3/219-wazuh-fs01-makecab-archives-logged-no-rule.png)). So the detection watches the file: Wazuh rule **100331 (level 8)** on a file written by `makecab.exe`, plus **100332 (level 6)** on any command line that runs `makecab` ([307](img/phase-3/307-wazuh-bayside-detections-v3-100330-100332-loaded.png)), and a Sentinel rule (Medium, T1560.001) tested first on the campaign's data ([305](img/phase-3/305-sentinel-makecab-sysmon-eid11-query-test-11nov-data-PASS.png), [310a](img/phase-3/310a-sentinel-rule-makecab-archive-query-entities-custom-details.png)). Re-run of the archive step on FS01 ([315](img/phase-3/315-fs01-rerun-t9-t1560-001-11-makecab-archive-exit0.png)): Wazuh raised both rules ([316](img/phase-3/316-wazuh-rerun-t9-fs01-makecab-100331-100332-DETECTED-AFTER.png)), with the archive name and the command line ([316a](img/phase-3/316a-wazuh-rerun-t9-fs01-makecab-targetfilename-commandline.png)), and Sentinel opened **incident 9, Medium, T1560.001** ([317](img/phase-3/317-sentinel-rerun-t9-fs01-incident-9-makecab-archive-medium-DETECTED-AFTER.png)). The dummy input file and the archive were deleted and checked ([319a](img/phase-3/319a-fs01-rerun-t9-cleanup-complete-both-files-deleted.png)); incidents 9 and 10 were closed like the others ([319b](img/phase-3/319b-sentinel-cases-incidents-9-10-closed-benign-positive.png)). The exfiltration that followed the archive in the campaign is left for a Security Onion rule, after the Sentinel teardown.
 
-**Before / after so far**
+**Before / after**
 
 | Campaign technique | Layer | Before (step 3.4) | After (step 3.5) |
 |---|---|---|---|
@@ -395,7 +395,7 @@ Each gap found by the campaign gets a detection, and the **same technique is run
 | 9 Archive with `makecab` (T1560.001) | Endpoint | 🟡 logged, no rule | ✅ rules 100331 (level 8) + 100332 (level 6) |
 | 9 Archive with `makecab` | Cloud | 🟡 generic tag, no incident | ✅ incident 9, Medium |
 
-**Still to do in step 3.5:** a Security Onion rule for the exfiltration (technique 9); object-access and directory-service auditing (the refused share access of technique 10, the scheduled task of technique 6, the enumeration of technique 4); Windows LAPS and admin tiering; two tuning rules for noise found on the way — the .NET native-image compiler (`mscorsvw.exe`, 117 level-12 alerts on WS01 in one second) and Wazuh's own `secedit` scan seen through PowerShell (rule 91816); Technique 8 was not re-run. The event 4104 volume was measured on 2026-11-16, before the teardown (decisions table).
+**Not done in this phase — moved to the roadmap** ([attack coverage — Next](attack-coverage.md#next--planned-hardening-and-detections)): a Security Onion rule for the exfiltration (technique 9); object-access and directory-service auditing (the refused share access of technique 10, the scheduled task of technique 6, the enumeration of technique 4); Windows LAPS and admin tiering; two tuning rules for noise found on the way — the .NET native-image compiler (`mscorsvw.exe`, 117 level-12 alerts on WS01 in one second) and Wazuh's own `secedit` scan seen through PowerShell (rule 91816); Technique 8 was not re-run. The event 4104 volume was measured on 2026-11-16, before the teardown (decisions table).
 
 ### 4.11 Relevance to current threats — FBI FLASH on ARTEX (2026-11-13)
 
@@ -408,12 +408,12 @@ On 13 November 2026 the FBI published [FLASH-20261113-001](https://www.ic3.gov/C
 | High volumes of failed logons (password spraying, T1110.003) | Technique 2: Wazuh correlation rule 60204 (level 10) and Sentinel incident 6 ([263](img/phase-3/263-sentinel-t2-rerun-spraying-incident.png)) | ✅ detected |
 | Kerberoasting (T1558.003) | Technique 11: decoy account `svc-sqlreport` → Wazuh rule 100323 (level 12) and Sentinel incident 8 ([293](img/phase-3/293-rerun-t11-sentinel-incident-8-honeypot-spn-high.png)) | ✅ detected |
 | Iterative PowerShell enumeration against domain controllers (T1059.001) | Script Block Logging on DC01, FS01 and WS01 since 2026-11-15; every block reaches Wazuh and Sentinel ([298a](img/phase-3/298a-dc01-eventviewer-4104-verbose-after-gpo-warning-only-before.png)) | 🟡 logged, no enumeration rule yet |
-| Enumeration of Active Directory objects (T1087.002) | Technique 4: low-level alerts on the workstation; the enumeration itself is invisible on the domain controller until directory-service auditing (event 4662) is on | 🟡 gap, planned in step 3.5 |
+| Enumeration of Active Directory objects (T1087.002) | Technique 4: low-level alerts on the workstation; the enumeration itself is invisible on the domain controller until directory-service auditing (event 4662) is on | 🟡 gap, planned next |
 | Lateral movement with stolen credentials (Pass-the-Hash, T1550.002) | Technique 10: a privileged NTLM network logon from a workstation — the logon footprint pass-the-hash also leaves — raises Wazuh rule 100311 (level 12) and Sentinel incident 7 ([272](img/phase-3/272-sentinel-t10-rerun-lateral-incident.png)). Pass-the-hash itself and WinRM were not run | 🟡 partly covered |
 | Credential theft (LSASS, registry hives; the FLASH also lists DCSync) | Technique 7: Defender blocked the LSASS dump and both SIEMs now alert; the SAM hive dump raises Sentinel incident 5 ([256](img/phase-3/256-sentinel-incident-5-registry-hive-dump-fs01-high-attack-graph-DETECTED-AFTER.png)). DCSync was not tested | 🟡 partly covered |
 | Data staged locally before exfiltration (T1074.001) | Technique 9: archive created with `makecab` → Wazuh rules 100331/100332 and Sentinel incident 9 ([317](img/phase-3/317-sentinel-rerun-t9-fs01-incident-9-makecab-archive-medium-DETECTED-AFTER.png)); the HTTP upload was reconstructed by Security Onion, with a dedicated rule still planned | 🟡 staging detected, exfiltration logged |
 | Inventory of which machines lack an endpoint sensor | The campaign's *seen by endpoint / network / cloud / nobody* table (§4.9) documents every blind spot — for example WS01, which is not in Sentinel by design | ✅ documented |
-| Reading Windows LAPS passwords | LAPS is not deployed yet (planned in step 3.5). When it is, read access to the LAPS password is limited to a dedicated admin group and audited | ⬜ planned |
+| Reading Windows LAPS passwords | LAPS is not deployed yet (planned next). When it is, read access to the LAPS password is limited to a dedicated admin group and audited | ⬜ planned |
 | LLMNR / NBT-NS poisoning and SMB relay (T1557.001) | Not tested. Added to the hardening backlog: disable LLMNR and NetBIOS over TCP/IP by GPO | ⬜ backlog |
 
 **What the FLASH changes in the plan:**

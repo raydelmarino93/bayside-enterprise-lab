@@ -2,7 +2,7 @@
 
 A virtual small-business network that I built, attacked and defended on one Hyper-V host, then connected to Microsoft Azure. It shows networking, Windows identity, detection engineering and hybrid cloud work end to end, with every problem and every miss documented. This is a **lab, not production**: the company, its users and passwords are fictional.
 
-**Status:** ✅ Phase 1 complete · 🟨 Phase 3 in progress (attack campaign done, closing detection gaps) · ✅ Phase 4 complete (Azure part torn down on 2026-11-16, $0.00 cost) · ⏸ Phase 2, a small automation phase, planned after Phases 3 and 4.
+**Status:** ✅ Phase 1 complete · ✅ Phase 3 complete (attack campaign, eight detection gaps closed, next steps listed) · ✅ Phase 4 complete (Azure part torn down on 2026-11-16, $0.00 cost) · ⏸ Phase 2, a small automation phase, planned after Phases 3 and 4.
 
 ```mermaid
 flowchart LR
