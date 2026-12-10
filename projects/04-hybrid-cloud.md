@@ -1,6 +1,6 @@
 # Phase 4 — Hybrid Cloud (Azure)
 
-> **Status:** 🟨 In progress — built from 2026-10-22 and torn down on 2026-11-16 ($0.00 in Cost analysis that day); still to do: the final cost check on 2026-11-20.
+> **Status:** ✅ Complete — built from 2026-10-22, torn down on 2026-11-16; *Cost analysis* shows $0.00 for the whole of November 2026 and the trial subscription has been disabled since its credit expired. One evidence row (redacted copies of 46, 48, 48b, 49) is still open.
 
 ## Summary for reviewers
 
@@ -11,11 +11,11 @@
 - On-premises users synchronized with **Entra Cloud Sync** to a custom domain, with password hash sync, privileged accounts kept out of scope and a least-privilege sync administrator.
 - DC01, FS01 and LNX01 managed from Azure with **Azure Arc**, onboarded with a least-privilege service principal after Security defaults blocked the interactive sign-in.
 - **Microsoft Sentinel** collected their logs; nine analytics rules raised incidents, starting with an SSH brute-force rule adapted from a template that silently missed the attack on Ubuntu 26.04 (problem 8). The rules are kept as code.
-- **Teardown** of the workspace and Arc on all three servers, with the evidence saved first; the Entra tenant and Cloud Sync stay; **9 problems** documented, including a delete blocked by data collection rule associations (problem 9).
+- **Teardown** of the workspace and Arc on all three servers, with the evidence saved first; *Cost analysis* shows **$0.00 for all of November 2026** and the trial subscription is now disabled; the Entra tenant and Cloud Sync stay; **9 problems** documented, including a delete blocked by data collection rule associations (problem 9).
 
-| Users synced from Active Directory | First Sentinel incident: SSH brute force | Cost analysis after the teardown |
+| Users synced from Active Directory | First Sentinel incident: SSH brute force | Cost analysis for November 2026: $0.00 |
 |---|---|---|
-| <a href="img/phase-4/38-entra-users-4-synced-admin-not-synced.png"><img src="img/phase-4/38-entra-users-4-synced-admin-not-synced.png" width="300" alt="Entra ID users, four synced"></a> | <a href="img/phase-4/74-defender-incident-1-ssh-brute-force-lnx01-created.png"><img src="img/phase-4/74-defender-incident-1-ssh-brute-force-lnx01-created.png" width="300" alt="Sentinel incident 1, SSH brute force on LNX01"></a> | <a href="img/phase-4/82-cost-analysis-oct-dec-2026-by-service-0-usd.png"><img src="img/phase-4/82-cost-analysis-oct-dec-2026-by-service-0-usd.png" width="300" alt="Cost analysis showing $0.00"></a> |
+| <a href="img/phase-4/38-entra-users-4-synced-admin-not-synced.png"><img src="img/phase-4/38-entra-users-4-synced-admin-not-synced.png" width="300" alt="Entra ID users, four synced"></a> | <a href="img/phase-4/74-defender-incident-1-ssh-brute-force-lnx01-created.png"><img src="img/phase-4/74-defender-incident-1-ssh-brute-force-lnx01-created.png" width="300" alt="Sentinel incident 1, SSH brute force on LNX01"></a> | <a href="img/phase-4/92-cost-analysis-nov-2026-arc-sentinel-0-usd-AFTER.png"><img src="img/phase-4/92-cost-analysis-nov-2026-arc-sentinel-0-usd-AFTER.png" width="300" alt="Cost analysis for November 2026, Azure Arc and Sentinel at $0.00"></a> |
 
 **Skills:** Microsoft Entra ID · Entra Cloud Sync · Azure Arc · Azure Monitor Agent and data collection rules · Microsoft Sentinel and KQL (Kusto Query Language) · service principals and least privilege · Azure cost management · clean teardown.
 
@@ -34,7 +34,7 @@ Connect *Bayside Logistics* to Microsoft Azure as a hybrid company:
 
 ## 2. Architecture (identity, billing and logging, after step 3)
 
-> State before the teardown. Since 2026-11-16 only the tenant, its accounts, the synced users, the Cloud Sync agent on DC01 and the budget remain (§4.6).
+> State before the teardown. Since 2026-11-16 only the tenant, its accounts, the synced users, the Cloud Sync agent on DC01 and the budget remain (§4.6); the trial subscription has been disabled since its credit expired on 2026-11-21.
 
 ```
 Own tenant "Bayside Logistics Lab" (Microsoft Entra ID Free, US datacenters)
@@ -123,6 +123,7 @@ University tenant (students can't open the Entra admin pages)
 | **Workspace deleted permanently, after saving the evidence** | A soft-deleted workspace stays recoverable for 14 days, and nothing in it would be recovered. The analytics rules, the ingestion figures and the cost were saved first, so the permanent delete loses nothing the write-ups need. |
 | **Detection rules kept as code** | The cloud sensor ends with the trial; the detection logic shouldn't. The nine rules are in [`scripts/phase-4/sentinel/`](../scripts/phase-4/sentinel/README.md): the exported ARM (Azure Resource Manager) template plus one readable `.kql` file per rule. |
 | **Entra tenant and Cloud Sync kept** | They cost nothing, the Phase 1 users keep a real cloud identity, and removing the sync agent from the domain controller would be one more change on Tier 0 for no gain. |
+| **Budget kept on the disabled subscription; never *Upgrade* or *Reactivate*** | With the credit expired and no upgrade, the subscription is disabled and holds no resources, so the budget has nothing left to watch and costs nothing. The portal now offers *Upgrade* and *Reactivate*: either would turn it into a paid subscription, so neither is used. Any later Azure work goes on the Azure for Students subscription with its own budget. |
 
 ## 4. Steps completed
 
@@ -191,7 +192,8 @@ Phase 3 used the workspace as a third sensor next to Wazuh and Security Onion: S
 5. **Data collection rules:** deleting `rg-bayside-sentinel` (the six rules, [`85`](img/phase-4/85-rg-bayside-sentinel-contents-BEFORE-delete.png)) failed because the rules were still associated with the Arc servers (problem 9, [`85c`](img/phase-4/85c-problem-rg-sentinel-delete-failed-existing-associations.png)). After removing the associations the group was deleted ([`85a`](img/phase-4/85a-resource-groups-only-rg-bayside-arc-left.png)).
 6. **Azure Arc, one server at a time — LNX01, FS01, then DC01:** Azure Monitor Agent extension uninstalled in the portal → Arc resource deleted → on the server `azcmagent disconnect --force-local-only` (its warning about an orphaned resource doesn't apply: the resource was already gone) → agent uninstalled (`sudo apt purge azcmagent` on Ubuntu, *Programs and Features* on Windows) → leftovers checked by hand. The Windows uninstaller left `C:\ProgramData\AzureConnectedMachineAgent` and `C:\Packages` (the extensions' root) behind; `C:\Program Files\AzureConnectedMachineAgent` was gone on FS01 but not on DC01. LNX01: [`86`](img/phase-4/86-arc-lnx01-extensions-ama-BEFORE.png), [`86a`](img/phase-4/86a-arc-lnx01-extensions-empty-AFTER.png), [`86b`](img/phase-4/86b-arc-machines-lnx01-deleted-dc01-fs01-left.png), [`86c`](img/phase-4/86c-lnx01-azcmagent-disconnect-force-local-only.png), [`86d`](img/phase-4/86d-lnx01-apt-purge-azcmagent.png), [`86e`](img/phase-4/86e-lnx01-verify-no-arc-ama-leftovers.png). FS01: [`87`](img/phase-4/87-arc-fs01-extensions-ama-BEFORE.png), [`87a`](img/phase-4/87a-arc-fs01-extensions-empty-AFTER.png), [`87b`](img/phase-4/87b-arc-machines-fs01-deleted-dc01-left.png), [`87c`](img/phase-4/87c-fs01-azcmagent-disconnect-force-local-only.png), [`87d`](img/phase-4/87d-fs01-programs-and-features-azure-connected-machine-agent.png), [`87e`](img/phase-4/87e-fs01-agent-uninstalled-folder-removed.png). DC01, signed in with its admin account on the console only: [`89a`](img/phase-4/89a-arc-dc01-ama-uninstalled-deletion-in-progress.png), [`89b`](img/phase-4/89b-arc-machines-empty.png), [`89c`](img/phase-4/89c-dc01-azcmagent-disconnect-force-local-only.png), [`89d`](img/phase-4/89d-dc01-agent-uninstalled-cloud-sync-wazuh-kept.png) (the Cloud Sync agent and the Wazuh agent stay).
 7. **Control:** the Wazuh agents on FS01, DC01, LNX01 and the firewall were still *active* after the removal ([`90`](img/phase-4/90-wazuh-agents-active-after-arc-removal.png)).
-8. **Identity and last check:** the onboarding service principal `sp-arc-onboarding-bayside` deleted, also from *Deleted applications* ([`88`](img/phase-4/88-entra-app-registrations-sp-arc-gone-cloud-sync-app-left.png)); `rg-bayside-arc` deleted — *No resource groups to display* ([`91`](img/phase-4/91-resource-groups-no-rg-bayside-left.png)). Still to do: *Cost analysis* again on 2026-11-20, because cost data arrives 24–48 hours late.
+8. **Identity and last check:** the onboarding service principal `sp-arc-onboarding-bayside` deleted, also from *Deleted applications* ([`88`](img/phase-4/88-entra-app-registrations-sp-arc-gone-cloud-sync-app-left.png)); `rg-bayside-arc` deleted — *No resource groups to display* ([`91`](img/phase-4/91-resource-groups-no-rg-bayside-left.png)). Cost data arrives 24–48 hours late, so the cost was checked again later (step 9).
+9. **Final cost check (2026-12-10).** *Cost Management → Cost analysis* for November 2026: actual cost empty, **Azure Arc $0.00, Sentinel $0.00**, subscription $0.00 ([`92`](img/phase-4/92-cost-analysis-nov-2026-arc-sentinel-0-usd-AFTER.png)); Microsoft's invoice for 2026-11-01 to 11-30 was also $0.00. The subscription overview shows **Status: Disabled**, *Your free credit has expired*, no resources and no usage ([`92a`](img/phase-4/92a-subscription-disabled-credit-expired-no-resources.png)). The free trial was never upgraded, so it switched itself off when the credit expired and cannot be charged unless it is upgraded by hand.
 
 ## 5. Problems & fixes
 
@@ -273,3 +275,4 @@ Every screenshot below is published, redacted where needed, in [`img/phase-4/`](
 | DC01: extension removed / no Arc machines left / local disconnect / agent uninstalled, Cloud Sync and Wazuh kept | [`89a-arc-dc01-ama-uninstalled-deletion-in-progress.png`](img/phase-4/89a-arc-dc01-ama-uninstalled-deletion-in-progress.png), [`89b-arc-machines-empty.png`](img/phase-4/89b-arc-machines-empty.png), [`89c-dc01-azcmagent-disconnect-force-local-only.png`](img/phase-4/89c-dc01-azcmagent-disconnect-force-local-only.png), [`89d-dc01-agent-uninstalled-cloud-sync-wazuh-kept.png`](img/phase-4/89d-dc01-agent-uninstalled-cloud-sync-wazuh-kept.png) | ✅ |
 | Control: Wazuh agents still active after the removal | [`90-wazuh-agents-active-after-arc-removal.png`](img/phase-4/90-wazuh-agents-active-after-arc-removal.png) | ✅ |
 | No resource groups left | [`91-resource-groups-no-rg-bayside-left.png`](img/phase-4/91-resource-groups-no-rg-bayside-left.png) | ✅ |
+| Final cost check: November 2026 at $0.00 / trial subscription disabled, no resources | [`92-cost-analysis-nov-2026-arc-sentinel-0-usd-AFTER.png`](img/phase-4/92-cost-analysis-nov-2026-arc-sentinel-0-usd-AFTER.png), [`92a-subscription-disabled-credit-expired-no-resources.png`](img/phase-4/92a-subscription-disabled-credit-expired-no-resources.png) | ✅ |
