@@ -1,6 +1,6 @@
 # Phase 3 — Detection & Response
 
-> **Status:** ✅ Complete — sensors on three layers, an 11-technique attack campaign, and eight detection gaps closed and re-tested; the remaining gaps are the planned next steps ([attack coverage — Next](attack-coverage.md#next--planned-hardening-and-detections)).
+> **Status:** ✅ Complete — sensors on three layers, an 11-technique attack campaign, and eight detection gaps addressed and re-tested (limits noted in the summary below); the remaining gaps are the planned next steps ([attack coverage — Next](attack-coverage.md#next--planned-hardening-and-detections)).
 
 ## Summary for reviewers
 
@@ -46,6 +46,8 @@ Logons
 | join kind=inner Privileged on $left.Computer == $right.PrivComputer, $left.TargetLogonId == $right.SubjectLogonId
 | project LogonTime, Computer, TargetAccount, IpAddress, WorkstationName, TargetLogonId, PrivilegeList
 ```
+
+*Known limitation: the rule runs every 5 minutes over a 5-minute lookback, so an event ingested late can fall outside the window. A production version would widen the lookback by the measured ingestion delay and filter on `ingestion_time()` (Microsoft: [Handle ingestion delay in scheduled analytics rules](https://learn.microsoft.com/azure/sentinel/ingestion-delay)).*
 
 </details>
 

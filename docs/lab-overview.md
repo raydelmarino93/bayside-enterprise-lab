@@ -1,6 +1,6 @@
 # Lab overview — architecture, hardware and layout
 
-> Background for readers who want more than the [README](../README.md): the scenario, the full topology, defense in depth, the hardware, the repository layout and the Phase 1 highlights. Results and evidence live in the write-ups under [`projects/`](../projects/).
+> Background for readers who want more than the [README](../README.md): the scenario, the full topology, defense in depth, the hardware, the repository layout and engineering highlights from Phases 1, 3 and 4. Results and evidence live in the write-ups under [`projects/`](../projects/).
 
 ## The scenario
 
@@ -102,9 +102,9 @@ Abbreviations: AD DS = Active Directory Domain Services; DFS = Distributed File 
     └── phase-4/sentinel/           ← Microsoft Sentinel analytics rules: unedited export + one KQL file per rule
 ```
 
-## Phase 1 highlights — what building the network taught me
+## Engineering highlights — what building and testing the lab taught me
 
-Real problems found while building the lab. Each one was detected, explained and fixed, and the fix was verified with evidence (captures, logs, re-tests). Full details: [Phase 1 write-up → Problems & fixes](../projects/01-network-and-identity.md#5-problems--fixes).
+Real problems found while building and testing the lab. Each one was detected, explained and fixed, and the fix was verified with evidence (captures, logs, re-tests). Items 1–6 come from Phase 1 ([Phase 1 write-up → Problems & fixes](../projects/01-network-and-identity.md#5-problems--fixes)); items 7–9 from Phases 3 and 4.
 
 **1. The "isolated" lab VLAN was receiving the home network's device inventory.**
 While investigating unexpected hits on a gateway block policy, a packet capture on the firewall's WAN showed the home gateway's **mDNS (multicast DNS) proxy** re-broadcasting the names, IPs and services of real home devices (a smart speaker, a phone, a file share) into the lab VLAN. Isolation blocked *connections*, not this reflected discovery traffic: anyone in the lab could have mapped the home network passively, without sending a packet (MITRE ATT&CK **T1018**). **Fix:** mDNS proxy off, confirmed by a second, empty capture. ([redacted capture](../projects/evidence/phase-1/44-pcap-mdns-reflection-REDACTED.txt) · problem 16)
@@ -123,6 +123,15 @@ The first logon on the new Windows 11 client was made with the separate admin ac
 
 **6. Restoring the only domain controller — and what the restore revealed.**
 A System State backup of DC01 was restored in Directory Services Restore Mode (non-authoritative). A test user created *after* the backup disappeared, and a Windows 11 client still signed in and mapped its department drive through the restored DC. The test also exposed a setting nobody had written down: the DNS Server service on delayed start, which left the domain without name resolution for the first minutes of every boot and explained batches of ~30 Netlogon errors at boot (down to one after the fix). Lesson: a backup is only proven by a restore, and every change gets documented when it's made. (step 10 · problems 39, 40)
+
+**7. The network sensor went blind two minutes after every start (Phase 3).**
+Hyper-V port mirroring to Security Onion worked for one to two minutes after a cold start, then the sensor received nothing. Root cause: a Salt state in Security Onion sets the monitor NIC's channel count with `ethtool -L` on every run; the change re-initialises the Hyper-V virtual NIC, and after that Hyper-V stops delivering mirrored frames until the VM is powered off and on. Proven by changing the channel count by hand inside the working window: the mirror stopped at the same second. **Fix:** the sensor setting `sensor.channels` = 4 (the NIC's starting value), so the command changes nothing; verified after a cold start. ([Phase 3 → Problems & fixes](../projects/03-detection-and-response.md#5-problems--fixes) · problem E)
+
+**8. A Kerberoasting rule that failed its negative control (Phase 3).**
+The first rule counted service tickets per account in a short time. Before it was accepted, a test with normal use showed that an ordinary logon already asks for five to seven tickets in under a second, so the rule fired with no attack. **Fix:** a decoy service account with a fake service name that no application uses: any ticket for it is reconnaissance by definition. The second negative control passed, and the re-run of the attack raised a level-12 Wazuh alert. ([Phase 3 → Problems & fixes](../projects/03-detection-and-response.md#5-problems--fixes) · problem L)
+
+**9. An enabled cloud detection that could never fire (Phase 4).**
+The Microsoft Sentinel template for SSH brute force filters on the process name `sshd`, but on Ubuntu 26.04 OpenSSH logs its authentication messages from `sshd-session`. Found by reading the query before enabling it, and confirmed with real failed logons. **Fix:** a rule built from the template that matches both names, with a threshold sized for a one-server lab; nine failed logons raised an incident about eight minutes later. Lesson: test content-hub templates against your own logs. ([Phase 4 → Problems & fixes](../projects/04-hybrid-cloud.md#5-problems--fixes) · problem 8)
 
 | Per-VLAN firewall rules (default deny, floating lab → home block) | Live log: lab traffic to the home gateway dropped |
 |---|---|

@@ -10,6 +10,8 @@ A virtual small-business network that I built, attacked and defended on one Hype
 
 **Status:** ✅ Phases 1, 3 and 4 complete · ⏸ Phase 2 (automation) planned last on purpose — the Azure trial credit was time-limited, so detection and hybrid cloud came first.
 
+**Quick links:** [Attack coverage matrix](projects/attack-coverage.md) · [Sample detection rules (KQL and Wazuh XML)](projects/03-detection-and-response.md#sample-detection-logic) · [Architecture and hardware](docs/lab-overview.md)
+
 ```mermaid
 flowchart LR
     NET((Internet)) --- UCG["Home gateway<br/>isolated lab VLAN 50"] --- FW["FW01 · OPNsense firewall<br/>Suricata IDS"]
@@ -36,7 +38,7 @@ flowchart LR
 | New Wazuh and Sentinel detection rules | 8 detection gaps addressed and re-tested by re-running the attack; rules kept as code | [Wazuh rules](scripts/phase-3/wazuh/) · [Sentinel rules](scripts/phase-4/sentinel/) |
 | Hybrid cloud: Entra ID with MFA, Cloud Sync, Azure Arc, Sentinel | Cloud identity and cloud SIEM; Arc and Sentinel removed after the trial, $0.00 cost | [Phase 4](projects/04-hybrid-cloud.md) |
 
-**How it was tested:** one technique at a time from an isolated attacker VLAN → check what each layer logged and what it alerted on → write or fix a rule → re-run the same technique to prove the gap is closed. Full matrix: [attack coverage](projects/attack-coverage.md).
+**How it was tested:** one technique at a time from an isolated attacker VLAN → check what each layer logged and what it alerted on → write or fix a rule → re-run the same technique, with a negative control, to verify the detection. Full matrix: [attack coverage](projects/attack-coverage.md).
 
 | Firewall rules per VLAN (Phase 1) | Security Onion: 14 signatures for one scan (Phase 3) |
 |---|---|
@@ -47,10 +49,10 @@ flowchart LR
 ## More
 
 - Write-ups (goal, decisions, steps, problems and fixes, evidence): [Phase 1](projects/01-network-and-identity.md) · [Phase 3](projects/03-detection-and-response.md) · [Phase 4](projects/04-hybrid-cloud.md)
-- [Lab overview](docs/lab-overview.md): full architecture, defense in depth, hardware, repository layout and the Phase 1 highlights
+- [Lab overview](docs/lab-overview.md): full architecture, defense in depth, hardware, repository layout and engineering highlights from Phases 1, 3 and 4
 - Troubleshooting — every problem with its root cause and fix: [Phase 1](projects/01-network-and-identity.md#5-problems--fixes) · [Phase 3](projects/03-detection-and-response.md#5-problems--fixes) · [Phase 4](projects/04-hybrid-cloud.md#5-problems--fixes)
 - Detection rules as code: [Wazuh](scripts/phase-3/wazuh/) · [Sentinel](scripts/phase-4/sentinel/) · all scripts in [`scripts/`](scripts/)
 
-I built, configured and attacked the lab myself; I used Claude (Anthropic) as an assistant for planning, documentation and review, so some commits are co-authored by it.
+I designed, built, configured, attacked and verified the lab myself; the network layout (one VLAN per role: servers, users, DMZ, security) follows the segmentation I already run on my own home network. Claude (Anthropic) was my assistant for step-by-step planning, drafting queries and rules, and documentation; a rule was kept only after it fired on a live re-run in the lab. Some commits are co-authored by it.
 
-*No credentials, public IP addresses or details of the real home network are stored here. Screenshots are redacted before publishing, and the repository is scanned with gitleaks before every push.*
+*No credentials, public IP addresses or identifiers of the real home network (device addresses, MAC addresses, device names) are stored here. Screenshots are redacted before publishing, and the repository is scanned with gitleaks before every push.*
