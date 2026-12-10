@@ -2,7 +2,7 @@
 
 A virtual small-business network that I built, attacked and defended on one Hyper-V host, then connected to Microsoft Azure. It shows networking, Windows identity, detection engineering and hybrid cloud work end to end, with every problem and every miss documented. This is a **lab, not production**: the company, its users and passwords are fictional.
 
-**Status:** ✅ Phase 1 complete · ✅ Phase 3 complete (attack campaign, eight detection gaps closed, next steps listed) · ✅ Phase 4 complete (Azure part torn down on 2026-11-16, $0.00 cost) · ⏸ Phase 2, a small automation phase, planned after Phases 3 and 4.
+**Status:** ✅ Phases 1, 3 and 4 complete · ⏸ Phase 2 (automation) planned last on purpose — the Azure trial credit was time-limited, so detection and hybrid cloud came first.
 
 ```mermaid
 flowchart LR
@@ -23,12 +23,12 @@ flowchart LR
 
 | What I built | What it proves | Details |
 |---|---|---|
-| Segmented network: OPNsense firewall, one VLAN (virtual LAN) per role, default-deny rules, lab isolated from the home network by two independent layers | Network segmentation verified with packet captures — which found and closed a real leak of home device names into the lab | [Phase 1](projects/01-network-and-identity.md) |
-| Active Directory (AD) domain: DNS, DHCP relay, Group Policy, a file server with role-based permissions, a Windows 11 client and a domain-joined Ubuntu server | Identity and access management with least-privilege accounts, and backups proven by restoring the only domain controller | [Phase 1](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md) |
-| Three sensor layers: Wazuh SIEM (security information and event management) with Sysmon on the endpoints, Suricata IDS (intrusion detection system) on the firewall, Security Onion on a mirrored port | Endpoint and network monitoring built, tuned and tested end to end | [Phase 3](projects/03-detection-and-response.md) |
-| An 11-technique attack campaign from Kali Linux with Atomic Red Team, mapped to MITRE ATT&CK | An honest "seen by endpoint / network / cloud / nobody" table, gaps included | [Attack coverage](projects/attack-coverage.md) |
-| New Wazuh and Microsoft Sentinel detection rules, each proven by re-running the attack | Detection engineering: eight gaps closed, rules kept as code | [Wazuh rules](scripts/phase-3/wazuh/) · [Sentinel rules](scripts/phase-4/sentinel/) |
-| Hybrid cloud: own Microsoft Entra ID tenant with multi-factor authentication (MFA), Entra Cloud Sync, three servers in Azure Arc sending logs to Microsoft Sentinel, then a full teardown | Cloud identity, cloud SIEM and cost control on a time-boxed trial credit | [Phase 4](projects/04-hybrid-cloud.md) |
+| Segmented network: OPNsense firewall, one VLAN per role, default-deny, lab isolated from home | Segmentation verified with packet captures, which caught and fixed a real leak | [Phase 1](projects/01-network-and-identity.md) |
+| Active Directory: DNS, DHCP, Group Policy, file server, Windows 11 client, domain-joined Ubuntu | Least-privilege identity; backups proven by restoring the only domain controller | [Phase 1](projects/01-network-and-identity.md) · [build guide](docs/phase-1-build-guide.md) |
+| Three sensor layers: Wazuh SIEM + Sysmon, Suricata IDS, Security Onion | Endpoint and network monitoring, built, tuned and tested | [Phase 3](projects/03-detection-and-response.md) |
+| 11-technique attack campaign (Kali, Atomic Red Team, MITRE ATT&CK) | Honest "seen by endpoint / network / cloud / nobody" table, gaps included | [Attack coverage](projects/attack-coverage.md) |
+| New Wazuh and Sentinel detection rules | 8 gaps closed, each proven by re-running the attack; rules kept as code | [Wazuh rules](scripts/phase-3/wazuh/) · [Sentinel rules](scripts/phase-4/sentinel/) |
+| Hybrid cloud: Entra ID with MFA, Cloud Sync, Azure Arc, Sentinel | Cloud identity and cloud SIEM; full teardown at $0.00 | [Phase 4](projects/04-hybrid-cloud.md) |
 
 | Firewall rules per VLAN (Phase 1) | Security Onion: 14 signatures for one scan (Phase 3) |
 |---|---|
