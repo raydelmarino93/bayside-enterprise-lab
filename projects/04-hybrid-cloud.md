@@ -1,6 +1,6 @@
 # Phase 4 — Hybrid Cloud (Azure)
 
-> **Status:** ✅ Complete — built from 2026-10-22, torn down on 2026-11-16; *Cost analysis* shows $0.00 for the whole of November 2026 and the trial subscription has been disabled since its credit expired. One evidence row (redacted copies of 46, 48, 48b, 49) is still open.
+> **Status:** ✅ Complete — built from 2026-10-22, torn down on 2026-11-16; *Cost analysis* shows $0.00 for the whole of November 2026 and the trial subscription has been disabled since its credit expired.
 
 ## Summary for reviewers
 
@@ -249,7 +249,7 @@ Every screenshot below is published, redacted where needed, in [`img/phase-4/`](
 | Resource providers registered | [`42a-azure-resource-providers-hybridcompute-hybridconnectivity-registered.png`](img/phase-4/42a-azure-resource-providers-hybridcompute-hybridconnectivity-registered.png), [`42b-azure-resource-providers-guestconfiguration-registered.png`](img/phase-4/42b-azure-resource-providers-guestconfiguration-registered.png) | ✅ |
 | Resource group: name, region, tags | [`43-azure-resource-group-rg-bayside-arc-review-create.png`](img/phase-4/43-azure-resource-group-rg-bayside-arc-review-create.png) | ✅ |
 | Servers VLAN rules before Arc (*Default allow LAN to any rule*) / FS01 reaches Azure on 443 | [`44-opnsense-rules-servers-default-allow-any-BEFORE-arc.png`](img/phase-4/44-opnsense-rules-servers-default-allow-any-BEFORE-arc.png), [`45-fs01-test-netconnection-management-azure-com-443-PASS.png`](img/phase-4/45-fs01-test-netconnection-management-azure-com-443-PASS.png) | ✅ |
-| Arc sign-in blocked: wizard error / script sign-in / Entra sign-in log (problem 4) | `46`, `48`, `48b`, `49` — originals kept offline (tenant, user and session IDs, home public IP) | ⬜ redacted copies to do |
+| Arc sign-in blocked: wizard error / script sign-in / Entra sign-in log (problem 4) | [`46-problem-arc-wizard-unable-to-authenticate-for-selected-tenant.png`](img/phase-4/46-problem-arc-wizard-unable-to-authenticate-for-selected-tenant.png), [`48-problem-arc-connect-you-dont-have-access-to-this.png`](img/phase-4/48-problem-arc-connect-you-dont-have-access-to-this.png), [`48b-problem-arc-connect-aadsts530035-blocked-by-security-defaults.png`](img/phase-4/48b-problem-arc-connect-aadsts530035-blocked-by-security-defaults.png), [`49-problem-entra-signin-log-arc-agent-blocked-by-security-defaults.png`](img/phase-4/49-problem-entra-signin-log-arc-agent-blocked-by-security-defaults.png) (tenant, user, session, request and correlation IDs, the email address and the home public IP covered) | ✅ |
 | Agent installed on FS01 (script output) | [`47-fs01-arc-agent-install-script-output-agent-installed.png`](img/phase-4/47-fs01-arc-agent-install-script-output-agent-installed.png) | ✅ |
 | Service principal: scope and role | [`50-arc-service-principal-least-privilege-rg-scope-onboarding-role.png`](img/phase-4/50-arc-service-principal-least-privilege-rg-scope-onboarding-role.png) | ✅ |
 | *Failed to obtain access token* (problem 5) | [`51-problem-arc-connect-service-principal-failed-to-obtain-access-token.png`](img/phase-4/51-problem-arc-connect-service-principal-failed-to-obtain-access-token.png) | ✅ |
